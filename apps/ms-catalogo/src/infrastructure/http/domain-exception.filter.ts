@@ -1,0 +1,33 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  DomainErrorKind,
+  DomainException,
+} from '../../domain/exceptions/domain.exception';
+
+const STATUS_MAP: Record<DomainErrorKind, number> = {
+  BAD_REQUEST: HttpStatus.BAD_REQUEST,
+  NOT_FOUND: HttpStatus.NOT_FOUND,
+  CONFLICT: HttpStatus.CONFLICT,
+};
+
+@Catch(DomainException)
+export class DomainExceptionFilter implements ExceptionFilter {
+  catch(exception: DomainException, host: ArgumentsHost): void {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<{
+      status: (code: number) => { json: (body: unknown) => void };
+    }>();
+    const status = STATUS_MAP[exception.kind] ?? HttpStatus.BAD_REQUEST;
+
+    response.status(status).json({
+      statusCode: status,
+      error: exception.kind,
+      message: exception.message,
+    });
+  }
+}

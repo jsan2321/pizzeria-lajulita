@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client-catalogo"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String          @id @default(uuid()) @db.Uuid
+  nombre      String          @db.VarChar(80)
+  slug        String          @unique @db.VarChar(80)
+  orden       Int             @default(0)
+  activo      Boolean         @default(true)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  products    Product[]
+  addonLinks  AddonCategory[]
+
+  @@map("categories")
+}
+
+model Product {
+  id            String         @id @default(uuid()) @db.Uuid
+  categoryId    String         @map("category_id") @db.Uuid
+  nombre        String         @db.VarChar(120)
+  slug          String         @unique @db.VarChar(120)
+  descripcion   String?        @db.Text
+  imagenUrl     String?        @map("imagen_url") @db.VarChar(255)
+  destacado     Boolean        @default(false)
+  disponible    Boolean        @default(true)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  category      Category       @relation(fields: [categoryId], references: [id])
+  presentations Presentation[]
+
+  @@map("products")
+}
+
+model Presentation {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  nombre     String   @db.VarChar(40)
+  precio     Decimal  @db.Decimal(10, 2)
+  orden      Int      @default(0)
+  disponible Boolean  @default(true)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("presentations")
+}
+
+model Addon {
+  id            String          @id @default(uuid()) @db.Uuid
+  nombre        String          @db.VarChar(80)
+  precio        Decimal         @default(0) @db.Decimal(10, 2)
+  disponible    Boolean         @default(true)
+  categoryLinks AddonCategory[]
+
+  @@map("addons")
+}
+
+model AddonCategory {
+  addonId    String   @map("addon_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  addon      Addon    @relation(fields: [addonId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([addonId, categoryId])
+  @@map("addon_categories")
+}
+
+model BusinessSettings {
+  id                 String   @id @default("default") @db.VarChar(20)
+  nombreComercial    String   @map("nombre_comercial") @db.VarChar(120)
+  direccion          String   @db.VarChar(200)
+  telefono           String   @db.VarChar(30)
+  whatsappNumero     String   @map("whatsapp_numero") @db.VarChar(30)
+  correo             String   @db.VarChar(120)
+  yapeNumero         String   @map("yape_numero") @db.VarChar(20)
+  yapeTitular        String   @map("yape_titular") @db.VarChar(120)
+  yapeQrUrl          String   @map("yape_qr_url") @db.VarChar(255)
+  deliveryFee        Decimal  @default(5.0) @map("delivery_fee") @db.Decimal(10, 2)
+  tiempoEstimadoMin  Int      @default(35) @map("tiempo_estimado_min")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("business_settings")
+}
+
+model BusinessSchedule {
+  id          Int     @id @default(autoincrement())
+  diaSemana   Int     @unique @map("dia_semana")
+  abierto     Boolean @default(true)
+  horaInicio  String  @map("hora_inicio") @db.VarChar(5)
+  horaFin     String  @map("hora_fin") @db.VarChar(5)
+
+  @@map("business_schedules")
+}

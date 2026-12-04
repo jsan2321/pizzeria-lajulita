@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client-usuarios"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuarioDb {
+  ADMIN
+  CAJERO
+  COCINA
+}
+
+model User {
+  id                 String       @id @default(uuid())
+  nombre             String
+  username           String       @unique
+  passwordHash       String       @map("password_hash")
+  rol                RolUsuarioDb
+  activo             Boolean      @default(true)
+  mustChangePassword Boolean      @default(true) @map("must_change_password")
+  failedAttempts     Int          @default(0) @map("failed_attempts")
+  lockedUntil        DateTime?    @map("locked_until")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  @@map("users")
+}
