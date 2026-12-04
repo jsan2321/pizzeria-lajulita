@@ -101,6 +101,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://lajulita:lajulita_rmq_2026@rabbitmq:5672}
       CATALOG_INTERNAL_URL: http://ms-catalogo:3002
       CATALOG_TIMEOUT_MS: ${CATALOG_TIMEOUT_MS:-3000}
+      JWT_SECRET: ${JWT_SECRET:-la_julita_chincha_alta_jwt_secret_key_2026_segura}
       TZ: ${TZ:-America/Lima}
     networks:
       - julita-internal
@@ -120,6 +121,8 @@ services:
       PORT: 3004
       DATABASE_URL: postgresql://${POSTGRES_USER:-lajulita}:${POSTGRES_PASSWORD:-lajulita_dev_password_2026}@postgres:5432/db_notificaciones
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://lajulita:lajulita_rmq_2026@rabbitmq:5672}
+      MS_PEDIDOS_URL: http://ms-pedidos:3003
+      JWT_SECRET: ${JWT_SECRET:-la_julita_chincha_alta_jwt_secret_key_2026_segura}
       TZ: ${TZ:-America/Lima}
     networks:
       - julita-internal
