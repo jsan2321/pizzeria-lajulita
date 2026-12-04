@@ -1,43 +1,26 @@
 import { Module } from '@nestjs/common';
-import { CatalogAdminUseCases } from './application/use-cases/catalog-admin.use-cases';
-import { CatalogInternalUseCases } from './application/use-cases/catalog-internal.use-cases';
-import { CatalogPublicUseCases } from './application/use-cases/catalog-public.use-cases';
-import {
-  CATALOG_REPOSITORY_PORT,
-  CatalogRepositoryPort,
-} from './domain/ports/catalog.ports';
-import { CatalogAdminController } from './infrastructure/http/catalog-admin.controller';
-import { CatalogInternalController } from './infrastructure/http/catalog-internal.controller';
-import { CatalogPublicController } from './infrastructure/http/catalog-public.controller';
-import { PrismaCatalogRepository } from './infrastructure/persistence/prisma-catalog.repository';
-import { PrismaService } from './infrastructure/persistence/prisma.service';
+import { APP_FILTER } from '@nestjs/core';
+import { CatalogAdminModule } from './infrastructure/http/admin/catalog-admin.module';
+import { DomainExceptionFilter } from './infrastructure/http/filters/domain-exception.filter';
+import { HealthController } from './infrastructure/http/health/health.controller';
+import { CatalogInternalModule } from './infrastructure/http/internal/catalog-internal.module';
+import { CatalogManageModule } from './infrastructure/http/manage/catalog-manage.module';
+import { CatalogPublicModule } from './infrastructure/http/public/catalog-public.module';
+import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 
 @Module({
-  controllers: [
-    CatalogPublicController,
-    CatalogAdminController,
-    CatalogInternalController,
+  imports: [
+    PersistenceModule,
+    CatalogPublicModule,
+    CatalogManageModule,
+    CatalogAdminModule,
+    CatalogInternalModule,
   ],
+  controllers: [HealthController],
   providers: [
-    PrismaService,
     {
-      provide: CATALOG_REPOSITORY_PORT,
-      useClass: PrismaCatalogRepository,
-    },
-    {
-      provide: CatalogPublicUseCases,
-      useFactory: (repo: CatalogRepositoryPort) => new CatalogPublicUseCases(repo),
-      inject: [CATALOG_REPOSITORY_PORT],
-    },
-    {
-      provide: CatalogAdminUseCases,
-      useFactory: (repo: CatalogRepositoryPort) => new CatalogAdminUseCases(repo),
-      inject: [CATALOG_REPOSITORY_PORT],
-    },
-    {
-      provide: CatalogInternalUseCases,
-      useFactory: (repo: CatalogRepositoryPort) => new CatalogInternalUseCases(repo),
-      inject: [CATALOG_REPOSITORY_PORT],
+      provide: APP_FILTER,
+      useClass: DomainExceptionFilter,
     },
   ],
 })

@@ -22,6 +22,7 @@ COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/shared-contracts/dist ./packages/shared-contracts/dist
 COPY --from=builder /app/packages/shared-contracts/package.json ./packages/shared-contracts/package.json
+COPY --from=builder /app/apps/ms-usuarios/node_modules/.prisma ./apps/ms-usuarios/node_modules/.prisma
 COPY --from=builder /app/apps/ms-usuarios/dist ./apps/ms-usuarios/dist
 COPY --from=builder /app/apps/ms-usuarios/prisma ./apps/ms-usuarios/prisma
 COPY --from=builder /app/apps/ms-usuarios/package.json ./apps/ms-usuarios/package.json

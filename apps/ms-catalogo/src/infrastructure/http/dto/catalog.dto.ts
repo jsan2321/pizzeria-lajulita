@@ -10,6 +10,8 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -35,6 +37,11 @@ export class UpdateCategoryDto {
   @IsOptional()
   @IsString()
   nombre?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  slug?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -115,7 +122,17 @@ export class UpdateProductDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  slug?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   descripcion?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  imagenUrl?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -168,17 +185,132 @@ export class UpdateAddonDto {
   @IsOptional()
   @IsBoolean()
   disponible?: boolean;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
+}
+
+export class ToggleAvailabilityDto {
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  disponible!: boolean;
+}
+
+export class BusinessScheduleInputDto {
+  @ApiProperty({ example: 0, description: '0=Domingo .. 6=Sábado' })
+  @IsInt()
+  @Min(0)
+  @Max(6)
+  diaSemana!: number;
+
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  abierto!: boolean;
+
+  @ApiProperty({ example: '17:00' })
+  @IsString()
+  @Matches(/^\d{2}:\d{2}$/)
+  horaInicio!: string;
+
+  @ApiProperty({ example: '23:30' })
+  @IsString()
+  @Matches(/^\d{2}:\d{2}$/)
+  horaFin!: string;
+}
+
+export class BusinessSettingsInputDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  nombreComercial?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  direccion?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  telefono?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  whatsappNumero?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  correo?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  yapeNumero?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  yapeTitular?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  yapeQrUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  deliveryFee?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  tiempoEstimadoMin?: number;
+}
+
+export class UpdateBusinessDto {
+  @ApiPropertyOptional({ type: BusinessSettingsInputDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BusinessSettingsInputDto)
+  settings?: BusinessSettingsInputDto;
+
+  @ApiPropertyOptional({ type: [BusinessScheduleInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BusinessScheduleInputDto)
+  schedules?: BusinessScheduleInputDto[];
 }
 
 export class ValidateItemDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  productId?: string;
+
   @ApiProperty()
   @IsUUID()
   presentationId!: string;
 
-  @ApiProperty({ example: 1 })
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
   @IsInt()
   @Min(1)
-  cantidad!: number;
+  cantidad?: number;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  quantity?: number;
 
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()

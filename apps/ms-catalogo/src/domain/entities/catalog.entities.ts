@@ -16,6 +16,7 @@ export interface ProductEntity {
   imagenUrl: string | null;
   destacado: boolean;
   disponible: boolean;
+  eliminado: boolean;
   presentations: PresentationEntity[];
 }
 

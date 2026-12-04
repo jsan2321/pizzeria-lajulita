@@ -1,0 +1,164 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../node_modules/.prisma/client-pedidos"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrigenPedidoDb {
+  WEB
+  WHATSAPP
+  TELEFONO
+  LOCAL
+}
+
+enum ModalidadAtencionDb {
+  RECOJO
+  DELIVERY
+  EN_LOCAL
+}
+
+enum EstadoPedidoDb {
+  PENDIENTE
+  CONFIRMADO
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+enum MetodoPagoDb {
+  YAPE
+  EFECTIVO
+}
+
+enum MomentoPagoDb {
+  ANTICIPADO
+  AL_RECOGER
+  AL_FINALIZAR_CONSUMO
+}
+
+enum EstadoPagoDb {
+  PENDIENTE
+  CONFIRMADO
+  ANULADO
+  DEVUELTO
+}
+
+model CustomerProfile {
+  id               String   @id @default(uuid()) @db.Uuid
+  celular          String   @unique @db.VarChar(15)
+  nombre           String   @db.VarChar(120)
+  ultimaDireccion  String?  @map("ultima_direccion") @db.VarChar(255)
+  ultimaReferencia String?  @map("ultima_referencia") @db.VarChar(255)
+  anonimizado      Boolean  @default(false)
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  orders           Order[]
+
+  @@map("customer_profiles")
+}
+
+model Order {
+  id                     String              @id @default(uuid()) @db.Uuid
+  correlativo            Int                 @default(autoincrement())
+  codigo                 String              @unique @db.VarChar(20)
+  customerProfileId      String?             @map("customer_profile_id") @db.Uuid
+  origen                 OrigenPedidoDb
+  modalidad              ModalidadAtencionDb
+  estado                 EstadoPedidoDb      @default(PENDIENTE)
+  clienteNombreSnapshot  String              @map("cliente_nombre_snapshot") @db.VarChar(120)
+  clienteCelularSnapshot String?             @map("cliente_celular_snapshot") @db.VarChar(15)
+  direccionSnapshot      String?             @map("direccion_snapshot") @db.VarChar(255)
+  referenciaSnapshot     String?             @map("referencia_snapshot") @db.VarChar(255)
+  mesa                   String?             @db.VarChar(30)
+  total                  Decimal             @db.Decimal(10, 2)
+  modificadoParaCocina   Boolean             @default(false) @map("modificado_para_cocina")
+  notaModificacion       String?             @map("nota_modificacion") @db.VarChar(255)
+  requiereAjustePago     Boolean             @default(false) @map("requiere_ajuste_pago")
+  motivoCancelacion      String?             @map("motivo_cancelacion") @db.VarChar(255)
+  canceladoPorId         String?             @map("cancelado_por_id") @db.Uuid
+  canceladoPorNombre     String?             @map("cancelado_por_nombre") @db.VarChar(120)
+  creadoEn               DateTime            @default(now()) @map("creado_en")
+  confirmadoEn           DateTime?           @map("confirmado_en")
+  enPreparacionEn        DateTime?           @map("en_preparacion_en")
+  listoEn                DateTime?           @map("listo_en")
+  entregadoEn            DateTime?           @map("entregado_en")
+  canceladoEn            DateTime?           @map("cancelado_en")
+
+  customerProfile CustomerProfile? @relation(fields: [customerProfileId], references: [id])
+  items           OrderItem[]
+  payments        Payment[]
+  auditLogs       OrderAuditLog[]
+
+  @@index([estado, creadoEn])
+  @@index([estado, confirmadoEn])
+  @@index([clienteCelularSnapshot])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                     String   @id @default(uuid()) @db.Uuid
+  orderId                String   @map("order_id") @db.Uuid
+  productId              String   @map("product_id") @db.Uuid
+  presentationId         String   @map("presentation_id") @db.Uuid
+  categoryId             String?  @map("category_id") @db.Uuid
+  nombreSnapshot         String   @map("nombre_snapshot") @db.VarChar(120)
+  presentacionSnapshot   String   @map("presentacion_snapshot") @db.VarChar(60)
+  precioBaseSnapshot     Decimal  @map("precio_base_snapshot") @db.Decimal(10, 2)
+  ingredientesRemovidos  String[] @map("ingredientes_removidos")
+  adicionalesSnapshot    Json     @map("adicionales_snapshot")
+  observaciones          String?  @db.VarChar(255)
+  cantidad               Int
+  precioUnitarioSnapshot Decimal  @map("precio_unitario_snapshot") @db.Decimal(10, 2)
+  subtotal               Decimal  @db.Decimal(10, 2)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                  String        @id @default(uuid()) @db.Uuid
+  orderId             String        @map("order_id") @db.Uuid
+  metodo              MetodoPagoDb
+  momento             MomentoPagoDb
+  estado              EstadoPagoDb  @default(PENDIENTE)
+  monto               Decimal       @db.Decimal(10, 2)
+  referenciaYape      String?       @map("referencia_yape") @db.VarChar(80)
+  motivoAnulacion     String?       @map("motivo_anulacion") @db.VarChar(255)
+  motivoDevolucion    String?       @map("motivo_devolucion") @db.VarChar(255)
+  registradoPorId     String?       @map("registrado_por_id") @db.Uuid
+  confirmadoPorId     String?       @map("confirmado_por_id") @db.Uuid
+  confirmadoPorNombre String?       @map("confirmado_por_nombre") @db.VarChar(120)
+  confirmadoEn        DateTime?     @map("confirmado_en")
+  devueltoEn          DateTime?     @map("devuelto_en")
+  creadoEn            DateTime      @default(now()) @map("creado_en")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, estado])
+  @@map("payments")
+}
+
+model OrderAuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  orderId       String   @map("order_id") @db.Uuid
+  accion        String   @db.VarChar(60)
+  estadoOrigen  String?  @map("estado_origen") @db.VarChar(30)
+  estadoDestino String?  @map("estado_destino") @db.VarChar(30)
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  usuarioNombre String   @map("usuario_nombre") @db.VarChar(120)
+  motivo        String?  @db.VarChar(255)
+  detalle       String?  @db.Text
+  ocurridoEn    DateTime @default(now()) @map("ocurrido_en")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, ocurridoEn])
+  @@map("order_audit_logs")
+}
