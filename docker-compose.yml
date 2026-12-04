@@ -1,0 +1,176 @@
+# ==============================================================================
+# Pizzería "La Julita" — Orquestación Docker Compose
+# Fase 1: postgres + rabbitmq | Fases 2-5: microservicios, gateway y frontend
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: julita_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lajulita}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lajulita_dev_password_2026}
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/01-init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lajulita} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - julita-internal
+      - julita-public
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: julita_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-lajulita}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-lajulita_rmq_2026}
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    networks:
+      - julita-internal
+      - julita-public
+
+  ms-usuarios:
+    build:
+      context: .
+      dockerfile: apps/ms-usuarios/Dockerfile
+    container_name: julita_ms_usuarios
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lajulita}:${POSTGRES_PASSWORD:-lajulita_dev_password_2026}@postgres:5432/db_usuarios
+      JWT_SECRET: ${JWT_SECRET:-la_julita_chincha_alta_jwt_secret_key_2026_segura}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      TZ: ${TZ:-America/Lima}
+    networks:
+      - julita-internal
+
+  ms-catalogo:
+    build:
+      context: .
+      dockerfile: apps/ms-catalogo/Dockerfile
+    container_name: julita_ms_catalogo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lajulita}:${POSTGRES_PASSWORD:-lajulita_dev_password_2026}@postgres:5432/db_catalogo
+      TZ: ${TZ:-America/Lima}
+    networks:
+      - julita-internal
+
+  ms-pedidos:
+    build:
+      context: .
+      dockerfile: apps/ms-pedidos/Dockerfile
+    container_name: julita_ms_pedidos
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      ms-catalogo:
+        condition: service_started
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lajulita}:${POSTGRES_PASSWORD:-lajulita_dev_password_2026}@postgres:5432/db_pedidos
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://lajulita:lajulita_rmq_2026@rabbitmq:5672}
+      CATALOG_INTERNAL_URL: http://ms-catalogo:3002
+      CATALOG_TIMEOUT_MS: ${CATALOG_TIMEOUT_MS:-3000}
+      TZ: ${TZ:-America/Lima}
+    networks:
+      - julita-internal
+
+  ms-notificaciones:
+    build:
+      context: .
+      dockerfile: apps/ms-notificaciones/Dockerfile
+    container_name: julita_ms_notificaciones
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lajulita}:${POSTGRES_PASSWORD:-lajulita_dev_password_2026}@postgres:5432/db_notificaciones
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://lajulita:lajulita_rmq_2026@rabbitmq:5672}
+      TZ: ${TZ:-America/Lima}
+    networks:
+      - julita-internal
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    container_name: julita_api_gateway
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - ms-usuarios
+      - ms-catalogo
+      - ms-pedidos
+      - ms-notificaciones
+    environment:
+      PORT: ${PORT:-3000}
+      JWT_SECRET: ${JWT_SECRET:-la_julita_chincha_alta_jwt_secret_key_2026_segura}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      MS_USUARIOS_URL: http://ms-usuarios:3001
+      MS_CATALOGO_URL: http://ms-catalogo:3002
+      MS_PEDIDOS_URL: http://ms-pedidos:3003
+      MS_NOTIFICACIONES_URL: http://ms-notificaciones:3004
+      TZ: ${TZ:-America/Lima}
+    networks:
+      - julita-internal
+      - julita-public
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api}
+    container_name: julita_frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - julita-public
+
+networks:
+  julita-internal:
+    driver: bridge # En producción restringir con internal: true y quitar ports de postgres/rabbitmq
+  julita-public:
+    driver: bridge
+
+volumes:
+  pg_data:
+  rmq_data:

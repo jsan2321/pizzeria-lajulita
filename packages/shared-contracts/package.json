@@ -1,0 +1,12 @@
+{
+  "name": "@lajulita/shared-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Enums de dominio y contratos de eventos RabbitMQ compartidos entre microservicios",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  }
+}
