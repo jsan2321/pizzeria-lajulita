@@ -34,7 +34,15 @@ Desde la carpeta `pizzeria-lajulita/`:
 cp .env.example .env
 ```
 
-Ajusta en `.env` las credenciales y, si despliegas en un servidor remoto o VM, actualiza `CORS_ORIGIN` y `VITE_API_BASE_URL` con la URL o IP correspondiente.
+Ajusta en `.env` las credenciales si lo deseas. En entorno local funciona por defecto en `http://localhost:5173`.
+
+> **Despliegue rápido en VM (Azure / Ubuntu en puerto 80):**
+> Nginx (`apps/frontend/nginx.conf`) ya incluye proxy interno hacia `/api` (`api-gateway:3000`). Si publicas el sistema en una VM solo con el puerto HTTP `80` abierto, define en el `.env` del servidor:
+> ```env
+> FRONTEND_PORT=80
+> VITE_API_BASE_URL=/api
+> ```
+> Así no necesitas abrir los puertos `3000` ni `5173` en el firewall ni recompilar si cambia la IP pública de la VM.
 
 ### 2. Construir y levantar los 8 contenedores
 ```bash

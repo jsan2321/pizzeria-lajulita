@@ -162,7 +162,7 @@ services:
     container_name: julita_frontend
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "${FRONTEND_PORT:-5173}:80"
     depends_on:
       - api-gateway
     networks:
