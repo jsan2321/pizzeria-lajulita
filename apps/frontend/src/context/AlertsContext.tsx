@@ -1,4 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { notificationsApi } from '../api/endpoints';
 import { API_BASE_URL } from '../api/httpClient';
 import { AlertaSse } from '../types/domain';
@@ -19,6 +26,8 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
   const { accessToken, user } = useAuth();
   const [alerts, setAlerts] = useState<AlertaSse[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
   const [lastAlertAt, setLastAlertAt] = useState(0);
 
   useEffect(() => {
@@ -43,7 +52,7 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
         const alerta = JSON.parse((ev as MessageEvent).data) as AlertaSse;
         setAlerts((prev) => [alerta, ...prev.slice(0, 19)]);
         setLastAlertAt(Date.now());
-        if (soundEnabled) playAlertBeep();
+        if (soundEnabledRef.current) playAlertBeep();
       } catch {
         // ignore malformed sse frame
       }
@@ -53,7 +62,7 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       source.close();
     };
-  }, [accessToken, user, soundEnabled]);
+  }, [accessToken, user?.id, user?.rol]);
 
   const clearAlerts = useCallback(() => setAlerts([]), []);
 

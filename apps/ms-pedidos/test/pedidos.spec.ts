@@ -190,6 +190,9 @@ class InMemoryPedidoRepository implements PedidoRepositoryPort {
       totalCancelados: cancelaciones.length,
       ventasPorDia: [],
       top5Productos: [],
+      porEstado: [],
+      porModalidad: [],
+      porMetodoPago: [],
       cancelaciones,
     };
   }

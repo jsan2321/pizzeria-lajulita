@@ -106,6 +106,7 @@ export const catalogApi = {
     slug: string;
     descripcion?: string;
     imagenUrl?: string;
+    etiqueta?: string;
     destacado?: boolean;
     presentations: Array<{ nombre: string; precio: number; orden: number }>;
   }) =>

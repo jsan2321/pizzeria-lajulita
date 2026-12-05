@@ -1,14 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Search, Trash2, UserCheck } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { catalogApi, customersApi, ordersApi } from '../../api/endpoints';
 import { ApiError } from '../../api/httpClient';
 import { ProductCustomSheet } from '../../components/ProductCustomSheet';
 import { StaffShell } from '../../components/StaffShell';
+import { useToast } from '../../components/ui/ToastProvider';
 import { computeItemUnitPrice } from '../../context/CartContext';
 import {
   CartItem,
   Category,
+  EstadoPedido,
   MetodoPago,
   ModalidadAtencion,
   MomentoPago,
@@ -17,10 +29,17 @@ import {
 } from '../../types/domain';
 import { formatMoney, normalizeSearchText } from '../../utils/format';
 
+const QUICK_TABLES = ['Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5', 'Mesa 6', 'Mesa 7', 'Mesa 8'];
+
 export default function CajaPedidoPage() {
   const { id } = useParams<{ id?: string }>();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const [mobilePane, setMobilePane] = useState<'carta' | 'ticket'>('carta');
+  const [editBlockedState, setEditBlockedState] = useState<EstadoPedido | null>(null);
+  const [editOrderCode, setEditOrderCode] = useState<string>('');
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -58,6 +77,11 @@ export default function CajaPedidoPage() {
   useEffect(() => {
     if (!id) return;
     void ordersApi.getDetail(id).then((order) => {
+      setEditOrderCode(order.codigo);
+      if (order.estado !== 'PENDIENTE' && order.estado !== 'CONFIRMADO') {
+        setEditBlockedState(order.estado);
+        return;
+      }
       setOrigen(order.origen);
       setModalidad(order.modalidad);
       setClienteNombre(order.clienteNombre);
@@ -82,7 +106,6 @@ export default function CajaPedidoPage() {
     });
   }, [id]);
 
-  // Ajustes automáticos de RN-03 / RN-22
   useEffect(() => {
     if (isEdit) return;
     if (modalidad === 'EN_LOCAL') {
@@ -92,17 +115,16 @@ export default function CajaPedidoPage() {
       if (origen === 'LOCAL') setOrigen('WHATSAPP');
       setMomentoPago('ANTICIPADO');
       setMetodoPago('YAPE');
-    } else {
-      if (momentoPago === 'AL_FINALIZAR_CONSUMO') {
-        setMomentoPago('AL_RECOGER');
-      }
+    } else if (momentoPago === 'AL_FINALIZAR_CONSUMO') {
+      setMomentoPago('AL_RECOGER');
     }
   }, [modalidad, origen, momentoPago, isEdit]);
 
-  const lookupCustomer = async () => {
-    if (!/^9\d{8}$/.test(clienteCelular.trim())) return;
+  const lookupCustomer = async (phoneValue?: string) => {
+    const clean = (phoneValue ?? clienteCelular).trim();
+    if (!/^9\d{8}$/.test(clean)) return;
     try {
-      const res = await customersApi.getHistory(clienteCelular.trim());
+      const res = await customersApi.getHistory(clean);
       if (res.cliente && !res.cliente.anonimizado) {
         setClienteNombre(res.cliente.nombre);
         if (res.cliente.ultimaDireccion) setDireccion(res.cliente.ultimaDireccion);
@@ -134,6 +156,18 @@ export default function CajaPedidoPage() {
     [ticketItems],
   );
 
+  const ticketCount = ticketItems.reduce((acc, it) => acc + it.cantidad, 0);
+
+  const updateItemQty = (key: string, nextQty: number) => {
+    if (nextQty <= 0) {
+      setTicketItems((prev) => prev.filter((x) => x.key !== key));
+      return;
+    }
+    setTicketItems((prev) =>
+      prev.map((x) => (x.key === key ? { ...x, cantidad: nextQty } : x)),
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -163,8 +197,9 @@ export default function CajaPedidoPage() {
           notaModificacion: notaModificacion.trim() || undefined,
           items: itemsPayload,
         });
+        toast(`Pedido ${editOrderCode} actualizado`, 'success');
       } else {
-        await ordersApi.createCashier({
+        const created = await ordersApi.createCashier({
           origen,
           modalidad,
           clienteNombre: clienteNombre.trim() || undefined,
@@ -178,6 +213,7 @@ export default function CajaPedidoPage() {
           confirmarInmediato,
           items: itemsPayload,
         });
+        toast(`Pedido ${created.codigo} registrado`, 'success');
       }
 
       navigate('/caja');
@@ -190,30 +226,89 @@ export default function CajaPedidoPage() {
     }
   };
 
+  if (editBlockedState) {
+    return (
+      <StaffShell title={`Editar ${editOrderCode}`}>
+        <div className="max-w-lg mx-auto surface-card p-6 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-[#C81E1E] mx-auto" />
+          <h2 className="font-display font-extrabold text-xl text-[#1C1613]">
+            Este pedido ya no puede editarse
+          </h2>
+          <p className="text-xs text-[#6E6057]">
+            El pedido <strong>{editOrderCode}</strong> se encuentra en estado{' '}
+            <strong>{editBlockedState}</strong>. Solo se pueden modificar tickets en estado{' '}
+            <strong>PENDIENTE</strong> o <strong>CONFIRMADO</strong>.
+          </p>
+          <Link
+            to="/caja"
+            className="inline-flex touch-target px-5 items-center justify-center rounded-xl btn-julita text-xs gap-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" /> Volver a Bandeja de Caja
+          </Link>
+        </div>
+      </StaffShell>
+    );
+  }
+
   return (
-    <StaffShell title={isEdit ? 'Editar Pedido' : 'Nuevo Pedido POS (Multicanal)'}>
+    <StaffShell
+      title={isEdit ? `Editar Pedido ${editOrderCode}` : 'Nuevo Pedido POS (Multicanal)'}
+      headerRight={
+        <Link
+          to="/caja"
+          className="touch-target px-3 rounded-xl bg-white border border-[var(--julita-border)] text-xs font-bold inline-flex items-center gap-1"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Bandeja
+        </Link>
+      }
+    >
+      {/* Selector móvil Carta / Ticket */}
+      <div className="lg:hidden grid grid-cols-2 gap-2 mb-4 bg-white p-1.5 rounded-2xl border border-[var(--julita-border)]">
+        <button
+          type="button"
+          onClick={() => setMobilePane('carta')}
+          className={`touch-target rounded-xl text-xs font-extrabold ${
+            mobilePane === 'carta' ? 'bg-[#1C1613] text-white' : 'text-[#6E6057]'
+          }`}
+        >
+          Carta ({filteredProducts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('ticket')}
+          className={`touch-target rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
+            mobilePane === 'ticket' ? 'bg-[#C81E1E] text-white' : 'text-[#6E6057]'
+          }`}
+        >
+          <ShoppingBag className="w-4 h-4" /> Ticket ({ticketCount}) · {formatMoney(total)}
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#6E6057] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar producto..."
-                className="input-warm pl-10"
-              />
-            </div>
+        {/* CARTA POS */}
+        <div
+          className={`lg:col-span-7 space-y-3 ${
+            mobilePane === 'carta' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#6E6057] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar producto en carta..."
+              className="input-warm pl-10"
+            />
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <button
               type="button"
               onClick={() => setSelectedCat('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+              className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold transition ${
                 selectedCat === 'all'
-                  ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                  : 'bg-white border-[#E6DFD5]'
+                  ? 'bg-[#C81E1E] text-white'
+                  : 'bg-white border border-[var(--julita-border)]'
               }`}
             >
               Todos
@@ -223,10 +318,10 @@ export default function CajaPedidoPage() {
                 key={c.id}
                 type="button"
                 onClick={() => setSelectedCat(c.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border shrink-0 ${
+                className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold transition ${
                   selectedCat === c.id
-                    ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                    : 'bg-white border-[#E6DFD5]'
+                    ? 'bg-[#C81E1E] text-white'
+                    : 'bg-white border border-[var(--julita-border)]'
                 }`}
               >
                 {c.nombre}
@@ -234,114 +329,155 @@ export default function CajaPedidoPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {filteredProducts.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setActiveProduct(p)}
-                className="p-3.5 rounded-2xl bg-white border border-[#E6DFD5] hover:border-[#C81E1E] text-left transition flex flex-col justify-between min-h-[100px]"
+                className="text-left surface-card-interactive p-4 flex flex-col justify-between gap-2"
               >
-                <span className="font-display font-bold text-sm text-[#1C1613]">
-                  {p.nombre}
-                </span>
-                <span className="text-xs font-extrabold text-[#C81E1E] tabular-nums mt-2">
-                  Desde {formatMoney(p.precioDesde ?? 0)}
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-display font-extrabold text-sm text-[#1C1613]">
+                      {p.nombre}
+                    </span>
+                    <span className="text-xs font-extrabold text-[#C81E1E] tabular-nums shrink-0">
+                      {formatMoney(p.precioDesde ?? 0)}
+                    </span>
+                  </div>
+                  {p.descripcion && (
+                    <p className="text-[11px] text-[#6E6057] mt-1 line-clamp-2">
+                      {p.descripcion}
+                    </p>
+                  )}
+                </div>
+                <span className="text-[11px] font-bold text-[#B84A27]">
+                  + Elegir tamaño
                 </span>
               </button>
             ))}
           </div>
         </div>
 
+        {/* TICKET POS */}
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 bg-white rounded-3xl border border-[#E6DFD5] p-5 space-y-4"
+          className={`lg:col-span-5 surface-card p-5 space-y-4 lg:sticky lg:top-20 ${
+            mobilePane === 'ticket' ? 'block' : 'hidden lg:block'
+          }`}
         >
-          <h2 className="font-display font-extrabold text-base">Ticket de Caja</h2>
+          <h2 className="font-display font-extrabold text-base text-[#1C1613]">
+            Comanda / Ticket
+          </h2>
 
           {!isEdit && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-xs font-bold block mb-1">Canal origen</label>
+                <label className="text-[11px] font-bold text-[#6E6057] block mb-1">
+                  Canal
+                </label>
                 <select
                   value={origen}
                   onChange={(e) => setOrigen(e.target.value as OrigenPedido)}
                   className="input-warm text-xs"
                 >
-                  <option value="WHATSAPP">WHATSAPP</option>
-                  <option value="TELEFONO">TELEFONO</option>
-                  <option value="LOCAL">LOCAL</option>
+                  <option value="WHATSAPP">WhatsApp</option>
+                  <option value="TELEFONO">Teléfono</option>
+                  <option value="LOCAL">Salón / Caja</option>
+                  <option value="WEB">Web</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold block mb-1">Modalidad</label>
+                <label className="text-[11px] font-bold text-[#6E6057] block mb-1">
+                  Modalidad
+                </label>
                 <select
                   value={modalidad}
                   onChange={(e) => setModalidad(e.target.value as ModalidadAtencion)}
                   className="input-warm text-xs"
                 >
-                  <option value="RECOJO">RECOJO</option>
-                  <option value="DELIVERY">DELIVERY</option>
-                  <option value="EN_LOCAL">EN_LOCAL</option>
+                  <option value="RECOJO">Recojo en local</option>
+                  <option value="DELIVERY">Delivery</option>
+                  <option value="EN_LOCAL">Consumo en salón</option>
                 </select>
               </div>
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex gap-2">
               <input
                 value={clienteCelular}
                 maxLength={9}
-                onChange={(e) =>
-                  setClienteCelular(e.target.value.replace(/\D/g, ''))
-                }
-                placeholder={
-                  modalidad === 'EN_LOCAL'
-                    ? 'Celular (opcional)'
-                    : 'Celular 9 dígitos *'
-                }
-                className="input-warm text-xs tabular-nums"
+                inputMode="numeric"
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setClienteCelular(val);
+                  if (val.length === 9) void lookupCustomer(val);
+                }}
+                placeholder="Celular (9 dígitos)"
+                className="input-warm text-xs tabular-nums flex-1"
               />
               <button
                 type="button"
                 onClick={() => void lookupCustomer()}
-                className="touch-target px-3 rounded-xl bg-[#FAF7F2] border border-[#E6DFD5] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                className="touch-target px-3 rounded-xl bg-[#FAF7F2] border border-[var(--julita-border)] text-xs font-bold inline-flex items-center gap-1"
               >
-                <UserCheck className="w-4 h-4 text-[#C81E1E]" /> Buscar
+                <UserCheck className="w-4 h-4 text-[#B84A27]" /> Buscar
               </button>
             </div>
             {clienteMsg && (
-              <p className="text-[11px] font-bold text-[#15803D]">{clienteMsg}</p>
+              <p className="text-[11px] font-bold text-emerald-700">{clienteMsg}</p>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                value={clienteNombre}
-                onChange={(e) => setClienteNombre(e.target.value)}
-                placeholder="Nombre cliente"
-                className="input-warm text-xs"
-              />
-              {modalidad === 'EN_LOCAL' && (
-                <input
-                  value={mesa}
-                  onChange={(e) => setMesa(e.target.value)}
-                  placeholder="N.° de Mesa (Ej: Mesa 4)"
-                  className="input-warm text-xs"
-                />
-              )}
-            </div>
+            <input
+              value={clienteNombre}
+              onChange={(e) => setClienteNombre(e.target.value)}
+              placeholder={modalidad === 'EN_LOCAL' ? 'Cliente o referencia' : 'Nombre del cliente *'}
+              required={modalidad !== 'EN_LOCAL'}
+              className="input-warm text-xs"
+            />
             {modalidad === 'DELIVERY' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
+                  required
                   value={direccion}
                   onChange={(e) => setDireccion(e.target.value)}
                   placeholder="Dirección exacta *"
                   className="input-warm text-xs"
                 />
                 <input
+                  required
                   value={referencia}
                   onChange={(e) => setReferencia(e.target.value)}
                   placeholder="Referencia *"
+                  className="input-warm text-xs"
+                />
+              </div>
+            )}
+            {modalidad === 'EN_LOCAL' && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_TABLES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setMesa(m)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                        mesa === m
+                          ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
+                          : 'bg-[#FAF7F2] border-[var(--julita-border)] text-[#1C1613]'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  required
+                  value={mesa}
+                  onChange={(e) => setMesa(e.target.value)}
+                  placeholder="Mesa asignada (ej: Mesa 4) *"
                   className="input-warm text-xs"
                 />
               </div>
@@ -350,105 +486,119 @@ export default function CajaPedidoPage() {
               <input
                 value={notaModificacion}
                 onChange={(e) => setNotaModificacion(e.target.value)}
-                placeholder="Nota de cambio para cocina (opcional)"
+                placeholder="Nota para cocina (ej: Cambiar tamaño a Familiar)"
                 className="input-warm text-xs"
               />
             )}
           </div>
 
-          {!isEdit && (
-            <div className="space-y-2 border-t border-[#E6DFD5] pt-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold block mb-1">Momento pago</label>
-                  <select
-                    value={momentoPago}
-                    onChange={(e) => setMomentoPago(e.target.value as MomentoPago)}
-                    className="input-warm text-xs"
-                  >
-                    {modalidad === 'DELIVERY' && (
-                      <option value="ANTICIPADO">ANTICIPADO</option>
+          <div className="space-y-2 max-h-56 overflow-y-auto warm-scroll border-t border-b border-[var(--julita-border)] py-3">
+            {ticketItems.length === 0 ? (
+              <p className="text-xs text-[#6E6057] text-center py-4">
+                Toca productos de la carta para armar el ticket.
+              </p>
+            ) : (
+              ticketItems.map((it) => (
+                <div
+                  key={it.key}
+                  className="flex items-center justify-between gap-2 text-xs bg-[#FAF7F2] p-2.5 rounded-xl"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#1C1613] truncate">
+                      {it.productNombre} ({it.presentationNombre})
+                    </p>
+                    {it.adicionales.length > 0 && (
+                      <p className="text-[11px] text-emerald-700">
+                        + {it.adicionales.map((a) => a.nombre).join(', ')}
+                      </p>
                     )}
-                    {modalidad === 'RECOJO' && (
-                      <>
-                        <option value="AL_RECOGER">AL_RECOGER</option>
-                        <option value="ANTICIPADO">ANTICIPADO</option>
-                      </>
+                    {it.ingredientesRemovidos.length > 0 && (
+                      <p className="text-[11px] text-[#B45309]">
+                        Sin: {it.ingredientesRemovidos.join(', ')}
+                      </p>
                     )}
-                    {modalidad === 'EN_LOCAL' && (
-                      <>
-                        <option value="AL_FINALIZAR_CONSUMO">AL_FINALIZAR_CONSUMO</option>
-                        <option value="ANTICIPADO">ANTICIPADO</option>
-                      </>
-                    )}
-                  </select>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateItemQty(it.key, it.cantidad - 1)}
+                      className="w-7 h-7 rounded-lg bg-white border border-[var(--julita-border)] inline-flex items-center justify-center"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <span className="w-5 text-center font-extrabold tabular-nums">
+                      {it.cantidad}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateItemQty(it.key, it.cantidad + 1)}
+                      className="w-7 h-7 rounded-lg bg-white border border-[var(--julita-border)] inline-flex items-center justify-center"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                    <span className="font-bold tabular-nums w-14 text-right">
+                      {formatMoney(computeItemUnitPrice(it) * it.cantidad)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateItemQty(it.key, 0)}
+                      className="text-[#B91C1C] p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1">Método</label>
-                  <select
-                    value={metodoPago}
-                    onChange={(e) => setMetodoPago(e.target.value as MetodoPago)}
-                    className="input-warm text-xs"
-                  >
-                    <option value="YAPE">YAPE</option>
-                    {!(modalidad === 'DELIVERY' || (modalidad === 'RECOJO' && momentoPago === 'ANTICIPADO')) && (
-                      <option value="EFECTIVO">EFECTIVO</option>
-                    )}
-                  </select>
-                </div>
-              </div>
+              ))
+            )}
+          </div>
 
-              <div className="flex flex-wrap gap-3 text-xs font-semibold pt-1">
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={pagoConfirmadoInmediato}
-                    onChange={(e) => setPagoConfirmadoInmediato(e.target.checked)}
-                  />
-                  Cobro ya verificado
-                </label>
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={confirmarInmediato}
-                    onChange={(e) => setConfirmarInmediato(e.target.checked)}
-                  />
-                  Enviar directo a Cocina
-                </label>
+          {!isEdit && (
+            <div className="space-y-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={metodoPago}
+                  onChange={(e) => setMetodoPago(e.target.value as MetodoPago)}
+                  disabled={modalidad === 'DELIVERY'}
+                  className="input-warm text-xs"
+                >
+                  <option value="EFECTIVO">Efectivo</option>
+                  <option value="YAPE">Yape</option>
+                </select>
+                <select
+                  value={momentoPago}
+                  onChange={(e) => setMomentoPago(e.target.value as MomentoPago)}
+                  disabled={modalidad === 'DELIVERY' || modalidad === 'EN_LOCAL'}
+                  className="input-warm text-xs"
+                >
+                  <option value="AL_RECOGER">Al recoger</option>
+                  <option value="ANTICIPADO">Anticipado</option>
+                  <option value="AL_FINALIZAR_CONSUMO">Al finalizar consumo</option>
+                </select>
               </div>
+              <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pagoConfirmadoInmediato}
+                  onChange={(e) => setPagoConfirmadoInmediato(e.target.checked)}
+                />
+                Pago recibido / confirmado al registrar
+              </label>
+              <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmarInmediato}
+                  onChange={(e) => setConfirmarInmediato(e.target.checked)}
+                />
+                Pasar directo a Cocina al guardar
+              </label>
             </div>
           )}
 
-          <div className="border-t border-[#E6DFD5] pt-3 space-y-2 max-h-52 overflow-y-auto warm-scroll">
-            {ticketItems.map((it, idx) => (
-              <div
-                key={it.key}
-                className="flex items-center justify-between gap-2 text-xs bg-[#FAF7F2] p-2.5 rounded-xl"
-              >
-                <div className="min-w-0">
-                  <p className="font-bold truncate">
-                    {it.cantidad}x {it.productNombre} ({it.presentationNombre})
-                  </p>
-                  <p className="text-[11px] text-[#6E6057] tabular-nums">
-                    {formatMoney(computeItemUnitPrice(it) * it.cantidad)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTicketItems((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                  className="text-[#B91C1C] p-1"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-between font-display font-extrabold text-base border-t border-[#E6DFD5] pt-3">
-            <span>Total</span>
-            <span className="text-[#C81E1E] tabular-nums">{formatMoney(total)}</span>
+          <div className="flex items-center justify-between text-base font-display font-extrabold pt-1">
+            <span>Total Ticket</span>
+            <span className="text-[#C81E1E] text-xl tabular-nums">
+              {formatMoney(total)}
+            </span>
           </div>
 
           {error && (
@@ -461,14 +611,14 @@ export default function CajaPedidoPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full touch-target rounded-xl btn-julita text-sm inline-flex items-center justify-center gap-2"
+            className="w-full touch-target rounded-2xl btn-julita text-sm inline-flex items-center justify-center gap-2 shadow-md"
           >
             <CheckCircle2 className="w-4 h-4" />
             {saving
               ? 'Guardando...'
               : isEdit
-                ? 'Guardar Cambios'
-                : 'Registrar Pedido'}
+                ? 'Actualizar Pedido'
+                : 'Registrar Pedido POS'}
           </button>
         </form>
       </div>
@@ -477,11 +627,24 @@ export default function CajaPedidoPage() {
         product={activeProduct}
         onClose={() => setActiveProduct(null)}
         onConfirm={(sel) => {
-          setTicketItems((prev) => [
-            ...prev,
-            { ...sel, key: `${sel.presentationId}-${Date.now()}` },
-          ]);
+          const itemKey = [
+            sel.presentationId,
+            [...sel.ingredientesRemovidos].sort().join(','),
+            sel.adicionales.map((a) => a.id).sort().join(','),
+            sel.observaciones.trim(),
+          ].join('|');
+          const nextItem: CartItem = { ...sel, key: itemKey };
+          setTicketItems((prev) => {
+            const idx = prev.findIndex((p) => p.key === itemKey);
+            if (idx >= 0) {
+              const next = [...prev];
+              next[idx] = { ...next[idx], cantidad: next[idx].cantidad + nextItem.cantidad };
+              return next;
+            }
+            return [...prev, nextItem];
+          });
           setActiveProduct(null);
+          toast(`${sel.productNombre} agregado al ticket`, 'success');
         }}
       />
     </StaffShell>

@@ -442,7 +442,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
     desde: string,
     hasta: string,
   ): Promise<DashboardMetricsResult> {
-    const [summaryRows, dailyRows, topRows, cancelledRows] = await Promise.all([
+    const [summaryRows, dailyRows, topRows, cancelledRows, stateRows, modalityRows, paymentMethodRows] = await Promise.all([
       this.prisma.$queryRaw<
         Array<{
           ventas_netas: number;
@@ -506,6 +506,39 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         },
         orderBy: { canceladoEn: 'desc' },
       }),
+      this.prisma.$queryRaw<Array<{ estado: string; cantidad: number }>>`
+        SELECT o.estado::text AS estado, COUNT(*)::int AS cantidad
+        FROM orders o
+        WHERE (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+        GROUP BY o.estado
+      `,
+      this.prisma.$queryRaw<
+        Array<{ modalidad: string; pedidos: number; total: number }>
+      >`
+        SELECT
+          o.modalidad::text AS modalidad,
+          COUNT(DISTINCT o.id)::int AS pedidos,
+          COALESCE(SUM(CASE WHEN p.estado = 'CONFIRMADO' THEN p.monto ELSE 0 END), 0)::float8 AS total
+        FROM orders o
+        LEFT JOIN payments p ON p.order_id = o.id
+        WHERE o.estado <> 'CANCELADO'
+          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+        GROUP BY o.modalidad
+      `,
+      this.prisma.$queryRaw<
+        Array<{ metodo: string; pagos: number; total: number }>
+      >`
+        SELECT
+          p.metodo::text AS metodo,
+          COUNT(*)::int AS pagos,
+          COALESCE(SUM(p.monto), 0)::float8 AS total
+        FROM payments p
+        INNER JOIN orders o ON o.id = p.order_id
+        WHERE o.estado <> 'CANCELADO'
+          AND p.estado = 'CONFIRMADO'
+          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+        GROUP BY p.metodo
+      `,
     ]);
 
     const summary = summaryRows[0] ?? {
@@ -536,6 +569,20 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         nombre: t.nombre,
         cantidadTotal: t.cantidadTotal,
         ingresosTotal: Number(t.ingresosTotal.toFixed(2)),
+      })),
+      porEstado: stateRows.map((s) => ({
+        estado: s.estado as EstadoPedido,
+        cantidad: s.cantidad,
+      })),
+      porModalidad: modalityRows.map((m) => ({
+        modalidad: m.modalidad as ModalidadAtencion,
+        pedidos: m.pedidos,
+        total: Number(m.total.toFixed(2)),
+      })),
+      porMetodoPago: paymentMethodRows.map((pm) => ({
+        metodo: pm.metodo,
+        pagos: pm.pagos,
+        total: Number(pm.total.toFixed(2)),
       })),
       cancelaciones: cancelledRows.map((c) => ({
         id: c.id,

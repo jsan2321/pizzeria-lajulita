@@ -11,6 +11,7 @@ export type EstadoPedido =
 export type EstadoPago = 'PENDIENTE' | 'CONFIRMADO' | 'ANULADO' | 'DEVUELTO';
 export type MomentoPago = 'ANTICIPADO' | 'AL_RECOGER' | 'AL_FINALIZAR_CONSUMO';
 export type MetodoPago = 'YAPE' | 'EFECTIVO';
+export type ModoApertura = 'ABIERTO' | 'CERRADO' | 'SEGUN_HORARIO';
 
 export interface StaffUser {
   id: string;
@@ -56,6 +57,7 @@ export interface Product {
   slug: string;
   descripcion: string | null;
   imagenUrl: string | null;
+  etiqueta?: string | null;
   destacado: boolean;
   disponible: boolean;
   eliminado?: boolean;
@@ -68,14 +70,21 @@ export interface BusinessSettings {
   id: string;
   nombreComercial: string;
   direccion: string;
+  googleMapsUrl?: string | null;
   telefono: string;
   whatsappNumero: string;
   correo: string;
+  redesSociales?: {
+    instagram?: string;
+    facebook?: string;
+    tiktok?: string;
+  } | null;
   yapeNumero: string;
   yapeTitular: string;
   yapeQrUrl: string;
   deliveryFee: number;
   tiempoEstimadoMin: number;
+  modoApertura?: ModoApertura;
 }
 
 export interface BusinessSchedule {
@@ -226,6 +235,17 @@ export interface DashboardMetrics {
     nombre: string;
     cantidadTotal: number;
     ingresosTotal: number;
+  }>;
+  porEstado?: Array<{ estado: EstadoPedido; cantidad: number }>;
+  porModalidad?: Array<{
+    modalidad: ModalidadAtencion;
+    pedidos: number;
+    total: number;
+  }>;
+  porMetodoPago?: Array<{
+    metodo: string;
+    pagos: number;
+    total: number;
   }>;
   cancelaciones: Array<{
     id: string;

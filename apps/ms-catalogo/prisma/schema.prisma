@@ -30,6 +30,7 @@ model Product {
   slug          String         @unique @db.VarChar(120)
   descripcion   String?        @db.Text
   imagenUrl     String?        @map("imagen_url") @db.VarChar(255)
+  etiqueta      String?        @db.VarChar(60)
   destacado     Boolean        @default(false)
   disponible    Boolean        @default(true)
   eliminado     Boolean        @default(false)
@@ -73,19 +74,28 @@ model AddonCategory {
   @@map("addon_categories")
 }
 
+enum ModoAperturaDb {
+  ABIERTO
+  CERRADO
+  SEGUN_HORARIO
+}
+
 model BusinessSettings {
-  id                 String   @id @default("default") @db.VarChar(20)
-  nombreComercial    String   @map("nombre_comercial") @db.VarChar(120)
-  direccion          String   @db.VarChar(200)
-  telefono           String   @db.VarChar(30)
-  whatsappNumero     String   @map("whatsapp_numero") @db.VarChar(30)
-  correo             String   @db.VarChar(120)
-  yapeNumero         String   @map("yape_numero") @db.VarChar(20)
-  yapeTitular        String   @map("yape_titular") @db.VarChar(120)
-  yapeQrUrl          String   @map("yape_qr_url") @db.VarChar(255)
-  deliveryFee        Decimal  @default(5.0) @map("delivery_fee") @db.Decimal(10, 2)
-  tiempoEstimadoMin  Int      @default(35) @map("tiempo_estimado_min")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  id                 String         @id @default("default") @db.VarChar(20)
+  nombreComercial    String         @map("nombre_comercial") @db.VarChar(120)
+  direccion          String         @db.VarChar(200)
+  googleMapsUrl      String?        @map("google_maps_url") @db.VarChar(255)
+  telefono           String         @db.VarChar(30)
+  whatsappNumero     String         @map("whatsapp_numero") @db.VarChar(30)
+  correo             String         @db.VarChar(120)
+  redesSociales      Json?          @map("redes_sociales")
+  yapeNumero         String         @map("yape_numero") @db.VarChar(20)
+  yapeTitular        String         @map("yape_titular") @db.VarChar(120)
+  yapeQrUrl          String         @map("yape_qr_url") @db.VarChar(255)
+  deliveryFee        Decimal        @default(5.0) @map("delivery_fee") @db.Decimal(10, 2)
+  tiempoEstimadoMin  Int            @default(35) @map("tiempo_estimado_min")
+  modoApertura       ModoAperturaDb @default(SEGUN_HORARIO) @map("modo_apertura")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
 
   @@map("business_settings")
 }

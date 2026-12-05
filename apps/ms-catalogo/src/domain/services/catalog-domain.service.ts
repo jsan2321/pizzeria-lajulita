@@ -1,9 +1,13 @@
+import { ModoApertura } from '@lajulita/shared-contracts';
 import { BusinessScheduleEntity, ProductEntity } from '../entities/catalog.entities';
 
 export function isBusinessOpenNow(
   schedules: BusinessScheduleEntity[],
   now: Date = new Date(),
+  modoApertura?: ModoApertura,
 ): boolean {
+  if (modoApertura === ModoApertura.ABIERTO) return true;
+  if (modoApertura === ModoApertura.CERRADO) return false;
   const limaFormatter = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Lima',
     weekday: 'short',

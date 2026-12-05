@@ -36,6 +36,17 @@ export interface DashboardMetricsResult {
     cantidadTotal: number;
     ingresosTotal: number;
   }>;
+  porEstado: Array<{ estado: EstadoPedido; cantidad: number }>;
+  porModalidad: Array<{
+    modalidad: ModalidadAtencion;
+    pedidos: number;
+    total: number;
+  }>;
+  porMetodoPago: Array<{
+    metodo: string;
+    pagos: number;
+    total: number;
+  }>;
   cancelaciones: Array<{
     id: string;
     codigo: string;

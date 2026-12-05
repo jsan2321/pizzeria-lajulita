@@ -14,6 +14,7 @@ export interface CreateProductData {
   slug: string;
   descripcion?: string;
   imagenUrl?: string;
+  etiqueta?: string;
   destacado?: boolean;
   presentations: Array<{ nombre: string; precio: number; orden: number }>;
 }
@@ -24,6 +25,7 @@ export interface UpdateProductData {
   slug?: string;
   descripcion?: string;
   imagenUrl?: string;
+  etiqueta?: string;
   destacado?: boolean;
   disponible?: boolean;
   presentations?: Array<{ nombre: string; precio: number; orden: number }>;

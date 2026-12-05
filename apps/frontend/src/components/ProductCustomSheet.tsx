@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import { catalogApi } from '../api/endpoints';
 import { Addon, Presentation, Product } from '../types/domain';
+import { resolveProductImage } from '../utils/catalogImages';
 import { formatMoney } from '../utils/format';
 
 export interface CustomSelectionResult {
@@ -20,6 +21,7 @@ function parseBaseIngredients(descripcion: string | null): string[] {
   if (!descripcion) return [];
   const cleaned = descripcion
     .replace(/\.$/, '')
+    .replace(/^pasta de tomate,\s*/i, '')
     .replace(/^base de\s+/i, '');
   const parts = cleaned
     .split(/,| y /i)
@@ -108,35 +110,56 @@ export function ProductCustomSheet({
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
-        className="sheet-panel"
+        className="sheet-panel sheet-lg"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={`Personalizar ${detail.nombre}`}
       >
-        <div className="px-5 py-4 border-b border-[#E6DFD5] flex items-start justify-between gap-3 bg-[#FAF7F2]">
-          <div>
-            <h3 className="font-display font-extrabold text-lg text-[#1C1613]">
-              {detail.nombre}
-            </h3>
-            {detail.descripcion && (
-              <p className="text-xs text-[#6E6057] mt-0.5">{detail.descripcion}</p>
-            )}
-          </div>
+        {/* Cabecera fotográfica limpia */}
+        <div className="relative h-44 sm:h-52 bg-[#29201B] shrink-0">
+          <img
+            src={resolveProductImage(detail.imagenUrl, detail.nombre)}
+            alt={detail.nombre}
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1C1613]/90 via-[#1C1613]/30 to-transparent" />
           <button
             type="button"
             onClick={onClose}
-            className="touch-target inline-flex items-center justify-center rounded-xl text-[#6E6057] hover:bg-[#F3ECE2]"
+            className="touch-target w-10 h-10 rounded-full bg-[#1C1613]/75 hover:bg-[#1C1613] text-white absolute top-3.5 right-3.5 inline-flex items-center justify-center transition"
+            aria-label="Cerrar personalización"
           >
             <X className="w-5 h-5" />
           </button>
+          <div className="absolute bottom-3.5 left-5 right-5 text-white">
+            {detail.etiqueta && (
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#F5B700] text-[#1C1613] mb-1.5">
+                {detail.etiqueta}
+              </span>
+            )}
+            <h3 className="font-display font-extrabold text-xl sm:text-2xl leading-tight">
+              {detail.nombre}
+            </h3>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto warm-scroll p-5 space-y-5">
-          <div>
-            <p className="font-display font-bold text-sm text-[#1C1613] mb-2">
-              Elige tu presentación *
+          {detail.descripcion && (
+            <p className="text-xs sm:text-sm text-[#6E6057] leading-relaxed">
+              {detail.descripcion}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          )}
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="font-display font-bold text-sm text-[#1C1613]">
+                1. Elige tu presentación
+              </p>
+              <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#C81E1E]">
+                Obligatorio
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {presentations.map((pres) => {
                 const active = pres.id === selectedPres?.id;
                 return (
@@ -145,18 +168,18 @@ export function ProductCustomSheet({
                     type="button"
                     disabled={!pres.disponible}
                     onClick={() => setSelectedPresId(pres.id)}
-                    className={`touch-target px-3 py-2.5 rounded-xl border text-left transition ${
+                    className={`touch-target px-3.5 py-2.5 rounded-xl border text-left transition ${
                       !pres.disponible
-                        ? 'opacity-45 cursor-not-allowed bg-[#F3ECE2] border-[#E6DFD5]'
+                        ? 'opacity-45 cursor-not-allowed bg-[#F3ECE2] border-[var(--julita-border)]'
                         : active
                           ? 'border-[#C81E1E] bg-[#FEF2F2] ring-2 ring-[#C81E1E]/20'
-                          : 'border-[#E6DFD5] bg-white hover:border-[#B84A27]'
+                          : 'border-[var(--julita-border)] bg-white hover:border-[#B84A27]/40'
                     }`}
                   >
                     <span className="block text-xs font-bold text-[#1C1613]">
                       {pres.nombre}
                     </span>
-                    <span className="block text-sm font-extrabold text-[#C81E1E] tabular-nums">
+                    <span className="block text-sm font-extrabold text-[#C81E1E] tabular-nums mt-0.5">
                       {pres.disponible ? formatMoney(pres.precio) : 'Agotado'}
                     </span>
                   </button>
@@ -168,10 +191,10 @@ export function ProductCustomSheet({
           {baseIngredients.length > 0 && (
             <div>
               <p className="font-display font-bold text-sm text-[#1C1613] mb-1">
-                Retirar ingredientes base (opcional)
+                2. Ingredientes de la receta
               </p>
               <p className="text-[11px] text-[#6E6057] mb-2">
-                Toca si deseas retirar alguno (no reduce el precio).
+                Toca si deseas retirar alguno (sin reducción de precio).
               </p>
               <div className="flex flex-wrap gap-2">
                 {baseIngredients.map((ing) => {
@@ -183,8 +206,8 @@ export function ProductCustomSheet({
                       onClick={() => toggleIngredient(ing)}
                       className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
                         removed
-                          ? 'bg-[#FEF3C7] border-[#D97706] text-[#B45309] line-through'
-                          : 'bg-[#FAF7F2] border-[#E6DFD5] text-[#231B17]'
+                          ? 'bg-[#FEF3C7] border-[#D97706]/50 text-[#B45309] line-through'
+                          : 'bg-[#FAF7F2] border-[var(--julita-border)] text-[#231B17]'
                       }`}
                     >
                       {ing}
@@ -198,7 +221,7 @@ export function ProductCustomSheet({
           {addons.length > 0 && (
             <div>
               <p className="font-display font-bold text-sm text-[#1C1613] mb-2">
-                Ingredientes adicionales
+                Adicionales al gusto
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {addons.map((addon) => {
@@ -211,7 +234,7 @@ export function ProductCustomSheet({
                       className={`touch-target px-3 py-2 rounded-xl border flex items-center justify-between text-xs font-bold transition ${
                         checked
                           ? 'border-[#15803D] bg-[#DCFCE7]/60 text-[#15803D]'
-                          : 'border-[#E6DFD5] bg-white text-[#231B17]'
+                          : 'border-[var(--julita-border)] bg-white text-[#231B17] hover:bg-[#FAF7F2]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5 truncate">
@@ -230,21 +253,21 @@ export function ProductCustomSheet({
 
           <div>
             <label className="font-display font-bold text-sm text-[#1C1613] block mb-1.5">
-              Observaciones de preparación (sin costo)
+              Indicaciones especiales (opcional · sin costo)
             </label>
             <input
               type="text"
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
-              maxLength={120}
-              placeholder="Ej: Bien dorada, cortada en 8, sin hielo..."
+              maxLength={160}
+              placeholder="Ej: Bien dorada, cortada en 8 tajadas, sin hielo..."
               className="input-warm"
             />
           </div>
         </div>
 
-        <div className="p-4 border-t border-[#E6DFD5] bg-white flex items-center gap-3">
-          <div className="inline-flex items-center rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]">
+        <div className="p-4 sm:px-6 border-t border-[var(--julita-border)] bg-[#FAF7F2] flex items-center gap-3">
+          <div className="inline-flex items-center rounded-xl border border-[var(--julita-border)] bg-white">
             <button
               type="button"
               onClick={() => setCantidad((c) => Math.max(1, c - 1))}
@@ -268,7 +291,7 @@ export function ProductCustomSheet({
             type="button"
             disabled={!selectedPres || !selectedPres.disponible}
             onClick={handleSubmit}
-            className="flex-1 touch-target rounded-xl btn-julita text-sm px-4 flex items-center justify-between"
+            className="flex-1 touch-target rounded-2xl btn-julita text-sm px-4 flex items-center justify-between shadow-md"
           >
             <span>Agregar al pedido</span>
             <span className="tabular-nums">{formatMoney(totalPrice)}</span>

@@ -1,12 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { ModoApertura } from '@lajulita/shared-contracts';
 import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -97,6 +100,11 @@ export class CreateProductDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsString()
+  etiqueta?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsBoolean()
   destacado?: boolean;
 
@@ -133,6 +141,11 @@ export class UpdateProductDto {
   @IsOptional()
   @IsString()
   imagenUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  etiqueta?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -235,6 +248,11 @@ export class BusinessSettingsInputDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  googleMapsUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   telefono?: string;
 
   @ApiPropertyOptional()
@@ -246,6 +264,11 @@ export class BusinessSettingsInputDto {
   @IsOptional()
   @IsString()
   correo?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsObject()
+  redesSociales?: { instagram?: string; facebook?: string; tiktok?: string };
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -273,6 +296,11 @@ export class BusinessSettingsInputDto {
   @IsInt()
   @Min(1)
   tiempoEstimadoMin?: number;
+
+  @ApiPropertyOptional({ enum: ModoApertura })
+  @IsOptional()
+  @IsEnum(ModoApertura)
+  modoApertura?: ModoApertura;
 }
 
 export class UpdateBusinessDto {

@@ -23,6 +23,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     slug: string;
     descripcion: string | null;
     imagenUrl: string | null;
+    etiqueta: string | null;
     destacado: boolean;
     disponible: boolean;
     eliminado: boolean;
@@ -42,6 +43,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
       slug: row.slug,
       descripcion: row.descripcion,
       imagenUrl: row.imagenUrl,
+      etiqueta: row.etiqueta,
       destacado: row.destacado,
       disponible: row.disponible,
       eliminado: row.eliminado,
@@ -124,6 +126,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
         slug: data.slug,
         descripcion: data.descripcion,
         imagenUrl: data.imagenUrl,
+        etiqueta: data.etiqueta,
         destacado: data.destacado ?? false,
         disponible: true,
         eliminado: false,
@@ -155,6 +158,7 @@ export class PrismaProductRepository implements ProductRepositoryPort {
           ...(data.slug !== undefined ? { slug: data.slug } : {}),
           ...(data.descripcion !== undefined ? { descripcion: data.descripcion } : {}),
           ...(data.imagenUrl !== undefined ? { imagenUrl: data.imagenUrl } : {}),
+          ...(data.etiqueta !== undefined ? { etiqueta: data.etiqueta } : {}),
           ...(data.destacado !== undefined ? { destacado: data.destacado } : {}),
           ...(data.disponible !== undefined ? { disponible: data.disponible } : {}),
           ...(data.presentations

@@ -4,10 +4,12 @@ import {
   Clock,
   Flame,
   Lock,
+  Mail,
   MapPin,
   Menu,
   MessageCircle,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Trash2,
   X,
@@ -37,11 +39,11 @@ export function CartDrawer({
         role="dialog"
         aria-label="Tu pedido"
       >
-        <div className="px-5 py-4 border-b border-[#E6DFD5] flex items-center justify-between bg-[#FAF7F2]">
+        <div className="px-5 py-4 border-b border-[var(--julita-border)] flex items-center justify-between bg-[#FAF7F2]">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#C81E1E]" />
             <h2 className="font-display font-extrabold text-lg text-[#1C1613]">
-              Tu Pedido ({count})
+              Mi Pedido ({count})
             </h2>
           </div>
           <button
@@ -56,12 +58,14 @@ export function CartDrawer({
 
         <div className="flex-1 overflow-y-auto warm-scroll p-4 space-y-3">
           {items.length === 0 ? (
-            <div className="text-center py-12 px-4">
-              <ShoppingBag className="w-12 h-12 text-[#6E6057]/40 mx-auto mb-3" />
+            <div className="text-center py-14 px-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#FAF7F2] text-[#B84A27]/60 flex items-center justify-center mx-auto mb-3">
+                <ShoppingBag className="w-7 h-7" />
+              </div>
               <p className="font-display font-bold text-[#1C1613]">
                 Tu pedido está vacío
               </p>
-              <p className="text-sm text-[#6E6057] mt-1">
+              <p className="text-xs text-[#6E6057] mt-1">
                 Explora nuestras pizzas al horno de leña y agrega tus favoritas.
               </p>
             </div>
@@ -72,7 +76,7 @@ export function CartDrawer({
               return (
                 <div
                   key={item.key}
-                  className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E6DFD5] space-y-2"
+                  className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[var(--julita-border)] space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -110,7 +114,7 @@ export function CartDrawer({
                   )}
 
                   <div className="flex items-center justify-between pt-1">
-                    <div className="inline-flex items-center rounded-xl border border-[#E6DFD5] bg-white">
+                    <div className="inline-flex items-center rounded-xl border border-[var(--julita-border)] bg-white">
                       <button
                         type="button"
                         onClick={() => updateQty(item.key, item.cantidad - 1)}
@@ -140,7 +144,7 @@ export function CartDrawer({
         </div>
 
         {items.length > 0 && (
-          <div className="p-4 border-t border-[#E6DFD5] bg-white space-y-3">
+          <div className="p-4 border-t border-[var(--julita-border)] bg-white space-y-3">
             <div className="flex items-center justify-between text-sm">
               <span className="text-[#6E6057] font-semibold">
                 Subtotal referencial
@@ -158,7 +162,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={clearCart}
-                className="touch-target px-3 rounded-xl border border-[#E6DFD5] text-xs font-bold text-[#6E6057] hover:bg-[#FAF7F2]"
+                className="touch-target px-3 rounded-xl border border-[var(--julita-border)] text-xs font-bold text-[#6E6057] hover:bg-[#FAF7F2]"
               >
                 Vaciar
               </button>
@@ -184,35 +188,44 @@ export function CartDrawer({
 export function PublicLayout({
   children,
   hideCartButton = false,
+  onCartClick,
 }: {
   children: React.ReactNode;
   hideCartButton?: boolean;
+  onCartClick?: () => void;
 }) {
   const { pathname } = useLocation();
   const { info, horarioHoy } = useBusiness();
   const { count } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const isAbierto = info?.abiertoAhora ?? false;
-  const businessName = info?.settings?.nombreComercial || 'Pizzería La Julita';
-  const whatsappClean = (info?.settings?.whatsappNumero || '51950167906').replace(
+  const settings = info?.settings;
+  const businessName = settings?.nombreComercial || 'Pizzería La Julita';
+  const whatsappClean = (settings?.whatsappNumero || '51950167906').replace(
     /\D/g,
     '',
   );
+  const redes = settings?.redesSociales ?? {
+    instagram: 'https://www.instagram.com/pizzerialajulita/',
+    facebook: 'https://www.facebook.com/pizzerialajulita/?locale=es_LA',
+    tiktok: 'https://www.tiktok.com/@la.julita.pizzas.chincha',
+  };
 
   const navClass = (path: string) =>
     pathname === path
-      ? 'text-[#C81E1E] font-extrabold border-b-2 border-[#C81E1E] pb-0.5'
-      : 'text-[#231B17]/80 hover:text-[#C81E1E] font-semibold transition';
+      ? 'whitespace-nowrap text-[#C81E1E] font-extrabold border-b-2 border-[#C81E1E] pb-0.5'
+      : 'whitespace-nowrap text-[#231B17]/80 hover:text-[#C81E1E] font-semibold transition';
 
   const statusBadge = isAbierto ? (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+    <span className="whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
       Abierto ahora
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-800 border border-red-200">
+    <span className="whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-800 border border-red-200/80">
       <span className="w-2 h-2 rounded-full bg-red-500" />
       Cerrado ahora
     </span>
@@ -220,7 +233,7 @@ export function PublicLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E6DFD5] shadow-sm">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[var(--julita-border)] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -247,7 +260,7 @@ export function PublicLayout({
             <div className="hidden xl:block ml-2">{statusBadge}</div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm">
+          <nav className="hidden lg:flex items-center gap-6 text-sm">
             <Link to="/" className={navClass('/')}>
               Inicio
             </Link>
@@ -259,15 +272,15 @@ export function PublicLayout({
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="xl:hidden hidden sm:block">{statusBadge}</div>
             {!hideCartButton && (
               <button
                 type="button"
-                onClick={() => setCartOpen(true)}
-                className="touch-target relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl btn-julita text-xs sm:text-sm shadow-sm"
+                onClick={() => (onCartClick ? onCartClick() : setCartOpen(true))}
+                className="touch-target whitespace-nowrap relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl btn-julita text-xs sm:text-sm shadow-sm"
               >
-                <ShoppingBag className="w-4 h-4" />
+                <ShoppingBag className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline">Mi Pedido</span>
                 <span className="px-1.5 py-0.5 text-[11px] font-extrabold rounded-full bg-white text-[#C81E1E] tabular-nums">
                   {count}
@@ -277,7 +290,7 @@ export function PublicLayout({
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
-              className="md:hidden touch-target inline-flex items-center justify-center rounded-xl border border-[#E6DFD5] text-[#1C1613] hover:bg-[#FAF7F2]"
+              className="lg:hidden touch-target inline-flex items-center justify-center rounded-xl border border-[var(--julita-border)] text-[#1C1613] hover:bg-[#FAF7F2]"
               aria-label="Abrir menú"
             >
               <Menu className="w-5 h-5" />
@@ -285,7 +298,7 @@ export function PublicLayout({
           </div>
         </div>
 
-        <div className="sm:hidden bg-[#FAF7F2] border-t border-[#E6DFD5] px-4 py-1.5 flex items-center justify-between text-[11px]">
+        <div className="sm:hidden bg-[#FAF7F2] border-t border-[var(--julita-border)] px-4 py-1.5 flex items-center justify-between text-[11px]">
           {statusBadge}
           <span className="text-[#6E6057] font-semibold truncate ml-2 inline-flex items-center gap-1">
             <Clock className="w-3 h-3" />
@@ -294,7 +307,7 @@ export function PublicLayout({
         </div>
 
         {menuOpen && (
-          <div className="md:hidden bg-white border-t border-[#E6DFD5] px-4 py-3 space-y-1 shadow-lg">
+          <div className="lg:hidden bg-white border-t border-[var(--julita-border)] px-4 py-3 space-y-1 shadow-lg">
             <Link
               to="/"
               onClick={() => setMenuOpen(false)}
@@ -322,65 +335,183 @@ export function PublicLayout({
 
       <main className="flex-1">{children}</main>
 
-      <footer className="bg-[#1C1613] text-[#FAF7F2] mt-14 border-t border-[#29201B]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div>
-            <div className="flex items-center gap-3 mb-3">
-              <span className="logo-badge h-11 w-16">
+      <footer className="bg-[#1C1613] text-stone-300 border-t border-[#2E231D] mt-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="logo-badge h-12 w-20">
                 <img src="/assets/logo-julita.jpg" alt="La Julita" className="max-h-full" />
               </span>
               <div>
-                <h3 className="font-display font-extrabold text-base">{businessName}</h3>
+                <p className="font-display font-extrabold text-white text-lg leading-tight">
+                  {businessName}
+                </p>
                 <p className="text-xs text-[#F5B700] font-semibold">
-                  Horno a la leña • Chincha Alta
+                  Pizzas &amp; Pastas a la Leña
                 </p>
               </div>
             </div>
-            <p className="text-xs text-[#FAF7F2]/75 leading-relaxed">
-              {info?.settings?.direccion ||
-                'Calle Artemio Molina 110, Chincha Alta 11701, Perú'}
+            <p className="text-xs text-stone-400 leading-relaxed">
+              Pizzas artesanales amasadas en casa y horneadas a fuego de leña en Chincha Alta.
             </p>
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              {redes.instagram && (
+                <a
+                  href={redes.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-[#C81E1E] text-white font-bold transition"
+                >
+                  Instagram
+                </a>
+              )}
+              {redes.facebook && (
+                <a
+                  href={redes.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-[#C81E1E] text-white font-bold transition"
+                >
+                  Facebook
+                </a>
+              )}
+              {redes.tiktok && (
+                <a
+                  href={redes.tiktok}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-[#C81E1E] text-white font-bold transition"
+                >
+                  TikTok
+                </a>
+              )}
+            </div>
           </div>
 
-          <div className="space-y-2 text-xs text-[#FAF7F2]/80">
-            <p className="font-display font-bold text-sm text-white">Atención y Contacto</p>
-            <p className="flex items-center gap-2">
-              <Clock className="w-3.5 h-3.5 text-[#F5B700]" /> {horarioHoy}
+          <div className="space-y-2.5 text-xs">
+            <h3 className="font-display font-bold text-white text-sm">
+              Atención y Contacto
+            </h3>
+            <p className="flex items-start gap-2 text-stone-300">
+              <MapPin className="w-4 h-4 text-[#F5B700] shrink-0 mt-0.5" />
+              <span>
+                {settings?.direccion || 'Calle Artemio Molina 110, Chincha Alta 11701, Perú'}
+              </span>
             </p>
-            <p className="flex items-center gap-2">
-              <MapPin className="w-3.5 h-3.5 text-[#F5B700]" /> Recojo en local y Delivery (Aló Tito)
+            <p className="flex items-center gap-2 text-stone-300">
+              <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+              <a
+                href={`https://wa.me/${whatsappClean}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-white hover:underline"
+              >
+                {settings?.telefono || '+51 950 167 906'}
+              </a>
             </p>
-            <a
-              href={`https://wa.me/${whatsappClean}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-bold pt-1"
-            >
-              <MessageCircle className="w-4 h-4" /> WhatsApp Oficial
-            </a>
+            <p className="flex items-center gap-2 text-stone-300">
+              <Mail className="w-4 h-4 text-[#F5B700] shrink-0" />
+              <a
+                href={`mailto:${settings?.correo || 'pizzeriadelgado@gmail.com'}`}
+                className="hover:text-white hover:underline"
+              >
+                {settings?.correo || 'pizzeriadelgado@gmail.com'}
+              </a>
+            </p>
           </div>
 
           <div className="space-y-2 text-xs">
-            <p className="font-display font-bold text-sm text-white">Accesos</p>
-            <div className="flex flex-col gap-1.5 text-[#FAF7F2]/80">
-              <Link to="/catalogo" className="hover:text-[#F5B700]">
-                Ver Carta Digital
-              </Link>
-              <Link to="/seguimiento" className="hover:text-[#F5B700]">
-                Consultar Estado de Pedido
-              </Link>
-              <Link
-                to="/personal/login"
-                className="inline-flex items-center gap-1.5 text-[#FAF7F2]/60 hover:text-white pt-1"
-              >
-                <Lock className="w-3.5 h-3.5" /> Acceso Personal
-              </Link>
-            </div>
+            <h3 className="font-display font-bold text-white text-sm">
+              Horario de Atención
+            </h3>
+            <p className="flex items-center gap-2 text-stone-300">
+              <Flame className="w-4 h-4 text-[#C81E1E] shrink-0" />
+              <span>{horarioHoy}</span>
+            </p>
+            <p className="text-stone-400 leading-relaxed">
+              Atendemos en salón, recojo en tienda y delivery local (Aló Tito) en Chincha Alta.
+            </p>
           </div>
+
+          <div className="space-y-2 text-xs">
+            <h3 className="font-display font-bold text-white text-sm">
+              Enlaces Rápidos
+            </h3>
+            <ul className="space-y-1.5 text-stone-300">
+              <li>
+                <Link to="/catalogo" className="hover:text-[#F5B700] transition">
+                  Ver carta de pizzas y pastas
+                </Link>
+              </li>
+              <li>
+                <Link to="/seguimiento" className="hover:text-[#F5B700] transition">
+                  Consultar estado de mi pedido
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setPrivacyOpen(true)}
+                  className="hover:text-[#F5B700] transition inline-flex items-center gap-1.5 text-left"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" /> Política de Privacidad (Ley N.° 29733)
+                </button>
+              </li>
+              <li className="pt-2">
+                <Link
+                  to="/personal/login"
+                  className="inline-flex items-center gap-1.5 text-stone-400 hover:text-white transition"
+                >
+                  <Lock className="w-3.5 h-3.5" /> Acceso Personal
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-white/10 py-4 px-4 text-center text-xs text-stone-400">
+          © 2026 {businessName} — Chincha Alta, Ica, Perú.
         </div>
       </footer>
 
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+
+      {privacyOpen && (
+        <div className="sheet-backdrop" onClick={() => setPrivacyOpen(false)}>
+          <div className="sheet-panel p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-[var(--julita-border)] pb-3">
+              <h3 className="font-display font-bold text-lg text-[#1C1613]">
+                Protección de Datos Personales
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(false)}
+                className="touch-target rounded-full hover:bg-[#FAF7F2] inline-flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-xs sm:text-sm text-[#231B17]/90 space-y-2.5 leading-relaxed">
+              <p>
+                En cumplimiento de la <strong>Ley N.° 29733</strong>, los datos de contacto proporcionados (nombre, celular y dirección de entrega) se utilizan exclusivamente para preparar, coordinar el pago y entregar tu pedido en <strong>{businessName}</strong>.
+              </p>
+              <p>
+                No creamos cuentas públicas ni compartimos tu información con terceros para fines publicitarios. Si activas el recordatorio local, tus datos se almacenan únicamente en tu propio navegador.
+              </p>
+              <p>
+                Para solicitar la anonimización de tu ficha de contacto, escríbenos a{' '}
+                <strong>{settings?.correo || 'pizzeriadelgado@gmail.com'}</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(false)}
+              className="w-full touch-target rounded-xl btn-charcoal text-sm"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

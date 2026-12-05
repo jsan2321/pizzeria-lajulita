@@ -68,7 +68,7 @@ export class CatalogPublicUseCases {
     return {
       settings,
       schedules,
-      abiertoAhora: isBusinessOpenNow(schedules),
+      abiertoAhora: isBusinessOpenNow(schedules, new Date(), settings?.modoApertura),
     };
   }
 }

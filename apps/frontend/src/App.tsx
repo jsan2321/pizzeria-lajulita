@@ -5,6 +5,7 @@ import { AlertsProvider } from './context/AlertsContext';
 import { AuthProvider } from './context/AuthContext';
 import { BusinessProvider } from './context/BusinessContext';
 import { CartProvider } from './context/CartContext';
+import { ToastProvider } from './components/ui/ToastProvider';
 
 import InicioPage from './pages/public/InicioPage';
 import CatalogoPage from './pages/public/CatalogoPage';
@@ -38,10 +39,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <BusinessProvider>
-          <CartProvider>
-            <AlertsProvider>
-              <Suspense fallback={<PageLoader />}>
+        <ToastProvider>
+          <BusinessProvider>
+            <CartProvider>
+              <AlertsProvider>
+                <Suspense fallback={<PageLoader />}>
                 <Routes>
                   {/* Bloque Público */}
                   <Route path="/" element={<InicioPage />} />
@@ -143,6 +145,7 @@ export default function App() {
             </AlertsProvider>
           </CartProvider>
         </BusinessProvider>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

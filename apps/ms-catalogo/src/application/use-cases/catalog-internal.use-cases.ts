@@ -17,6 +17,7 @@ export interface ValidatedItemResult {
   productNombre: string;
   presentationId: string;
   presentationNombre: string;
+  categoryId: string;
   cantidad: number;
   precioUnitario: number;
   addons: Array<{ id: string; nombre: string; precio: number }>;
@@ -111,6 +112,7 @@ export class CatalogInternalUseCases {
         productNombre: found.product.nombre,
         presentationId: found.presentation.id,
         presentationNombre: found.presentation.nombre,
+        categoryId: found.product.categoryId,
         cantidad,
         precioUnitario: found.presentation.precio,
         addons: addons.map((a) => ({ id: a.id, nombre: a.nombre, precio: a.precio })),
@@ -127,7 +129,7 @@ export class CatalogInternalUseCases {
       items: validated,
       subtotal: totalSubtotal,
       deliveryFee: settings ? settings.deliveryFee : 5,
-      abiertoAhora: isBusinessOpenNow(schedules),
+      abiertoAhora: isBusinessOpenNow(schedules, new Date(), settings?.modoApertura),
     };
   }
 }

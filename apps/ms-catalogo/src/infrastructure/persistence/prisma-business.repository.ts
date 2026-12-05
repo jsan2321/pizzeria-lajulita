@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { ModoApertura } from '@lajulita/shared-contracts';
+import { ModoAperturaDb, Prisma } from '.prisma/client-catalogo';
 import {
   BusinessScheduleEntity,
   BusinessSettingsEntity,
+  RedesSociales,
 } from '../../domain/entities/catalog.entities';
 import {
   BusinessRepositoryPort,
@@ -20,6 +23,8 @@ export class PrismaBusinessRepository implements BusinessRepositoryPort {
     if (!row) return null;
     return {
       ...row,
+      redesSociales: (row.redesSociales as RedesSociales | null) ?? null,
+      modoApertura: row.modoApertura as ModoApertura,
       deliveryFee: Number(row.deliveryFee.toString()),
     };
   }
@@ -33,12 +38,28 @@ export class PrismaBusinessRepository implements BusinessRepositoryPort {
   async updateSettings(
     data: UpdateBusinessSettingsData,
   ): Promise<BusinessSettingsEntity> {
+    const { redesSociales, modoApertura, ...rest } = data;
     const row = await this.prisma.businessSettings.update({
       where: { id: 'default' },
-      data,
+      data: {
+        ...rest,
+        ...(redesSociales !== undefined
+          ? {
+              redesSociales:
+                redesSociales === null
+                  ? Prisma.JsonNull
+                  : (redesSociales as unknown as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(modoApertura !== undefined
+          ? { modoApertura: modoApertura as ModoAperturaDb }
+          : {}),
+      },
     });
     return {
       ...row,
+      redesSociales: (row.redesSociales as RedesSociales | null) ?? null,
+      modoApertura: row.modoApertura as ModoApertura,
       deliveryFee: Number(row.deliveryFee.toString()),
     };
   }
