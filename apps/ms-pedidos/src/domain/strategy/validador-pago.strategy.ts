@@ -1,12 +1,17 @@
-import { MetodoPago, ModalidadAtencion, MomentoPago } from '@lajulita/shared-contracts';
+import {
+  MetodoPago,
+  ModalidadAtencion,
+  MomentoPago,
+  OrigenPedido,
+} from '@lajulita/shared-contracts';
 import { DomainException } from '../exceptions/domain.exception';
 
 /**
- * Contrato del patrón Strategy para validar combinaciones de pago por modalidad (RN-22).
+ * Contrato del patrón Strategy para validar combinaciones de pago por modalidad y origen (RN-22).
  */
 export interface EstrategiaValidacionPago {
   readonly modalidad: ModalidadAtencion;
-  validar(metodo: MetodoPago, momento: MomentoPago): void;
+  validar(metodo: MetodoPago, momento: MomentoPago, origen?: OrigenPedido): void;
 }
 
 /**
@@ -27,39 +32,40 @@ export class EstrategiaPagoDelivery implements EstrategiaValidacionPago {
 }
 
 /**
- * RECOJO: ANTICIPADO con YAPE | AL_RECOGER con YAPE o EFECTIVO (RN-22).
+ * RECOJO:
+ * - En canales remotos (WEB, WHATSAPP, TELEFONO): únicamente ANTICIPADO con YAPE (seguridad anti-pedidos falsos).
+ * - En mostrador presencial (LOCAL): ANTICIPADO con YAPE o EFECTIVO.
  */
 export class EstrategiaPagoRecojo implements EstrategiaValidacionPago {
   readonly modalidad = ModalidadAtencion.RECOJO;
 
-  validar(metodo: MetodoPago, momento: MomentoPago): void {
-    if (momento === MomentoPago.ANTICIPADO) {
-      if (metodo !== MetodoPago.YAPE) {
-        throw new DomainException(
-          'BAD_REQUEST',
-          'En RECOJO con pago ANTICIPADO solo se admite el método YAPE.',
-          'INVALID_PAYMENT_COMBINATION',
-        );
-      }
-      return;
+  validar(metodo: MetodoPago, momento: MomentoPago, origen?: OrigenPedido): void {
+    if (momento !== MomentoPago.ANTICIPADO) {
+      throw new DomainException(
+        'BAD_REQUEST',
+        'Para modalidad RECOJO el pago debe ser ANTICIPADO.',
+        'INVALID_PAYMENT_COMBINATION',
+      );
     }
 
-    if (momento === MomentoPago.AL_RECOGER) {
+    if (origen === OrigenPedido.LOCAL) {
       if (metodo !== MetodoPago.YAPE && metodo !== MetodoPago.EFECTIVO) {
         throw new DomainException(
           'BAD_REQUEST',
-          'En RECOJO al recoger solo se admite YAPE o EFECTIVO.',
+          'En mostrador (LOCAL) para llevar solo se admite YAPE o EFECTIVO.',
           'INVALID_PAYMENT_COMBINATION',
         );
       }
       return;
     }
 
-    throw new DomainException(
-      'BAD_REQUEST',
-      'La modalidad RECOJO solo admite momento de pago ANTICIPADO o AL_RECOGER.',
-      'INVALID_PAYMENT_COMBINATION',
-    );
+    if (metodo !== MetodoPago.YAPE) {
+      throw new DomainException(
+        'BAD_REQUEST',
+        'Para pedidos remotos (Web, WhatsApp o Teléfono) para recoger solo se admite YAPE anticipado.',
+        'INVALID_PAYMENT_COMBINATION',
+      );
+    }
   }
 }
 
@@ -108,6 +114,7 @@ export class ValidadorPagoResolver {
     modalidad: ModalidadAtencion,
     metodo: MetodoPago,
     momento: MomentoPago,
+    origen?: OrigenPedido,
   ): void {
     const estrategia = ValidadorPagoResolver.ESTRATEGIAS[modalidad];
     if (!estrategia) {
@@ -117,6 +124,6 @@ export class ValidadorPagoResolver {
         'INVALID_MODALIDAD',
       );
     }
-    estrategia.validar(metodo, momento);
+    estrategia.validar(metodo, momento, origen);
   }
 }

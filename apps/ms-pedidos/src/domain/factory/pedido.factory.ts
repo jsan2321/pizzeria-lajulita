@@ -127,11 +127,12 @@ export class PedidoWebFactory {
       mesa: null,
     });
 
-    // RN-22: Estrategia estricta de pagos por modalidad.
+    // RN-22: Estrategia estricta de pagos por modalidad y origen.
     ValidadorPagoResolver.validar(
       input.modalidad,
       input.metodoPago,
       input.momentoPago,
+      OrigenPedido.WEB,
     );
 
     const items = construirItemsDesdeCatalogo(
@@ -239,6 +240,7 @@ export class PedidoCajaFactory {
       input.modalidad,
       input.metodoPago,
       input.momentoPago,
+      input.origen,
     );
 
     const items = construirItemsDesdeCatalogo(

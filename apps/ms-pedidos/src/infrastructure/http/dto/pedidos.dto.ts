@@ -64,9 +64,9 @@ export class CreatePublicOrderDto {
   @MaxLength(120)
   clienteNombre!: string;
 
-  @ApiProperty({ example: '950167906' })
+  @ApiProperty({ example: '950167906 o @usuario' })
   @IsString()
-  @MaxLength(15)
+  @MaxLength(45)
   clienteCelular!: string;
 
   @ApiPropertyOptional()
@@ -115,7 +115,7 @@ export class CreateCashierOrderDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(15)
+  @MaxLength(45)
   clienteCelular?: string;
 
   @ApiPropertyOptional()
@@ -178,7 +178,7 @@ export class UpdateOrderDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(15)
+  @MaxLength(45)
   clienteCelular?: string | null;
 
   @ApiPropertyOptional()

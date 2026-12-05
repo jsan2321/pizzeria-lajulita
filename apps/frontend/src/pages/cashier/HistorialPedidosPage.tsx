@@ -20,6 +20,7 @@ import {
   ESTADO_PEDIDO_LABEL,
   formatDateTimeLima,
   formatMoney,
+  isValidWhatsappContact,
   MODALIDAD_LABEL,
 } from '../../utils/format';
 
@@ -121,8 +122,8 @@ export default function HistorialPedidosPage() {
 
   const searchClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^9\d{8}$/.test(clientPhone.trim())) {
-      toast('Ingresa un celular válido de 9 dígitos iniciando con 9', 'error');
+    if (!isValidWhatsappContact(clientPhone)) {
+      toast('Ingresa un celular válido de 9 dígitos o un @usuario de WhatsApp', 'error');
       return;
     }
     setClientLoading(true);
@@ -195,13 +196,12 @@ export default function HistorialPedidosPage() {
               />
               <input
                 value={celular}
-                maxLength={9}
                 onChange={(e) => {
-                  setCelular(e.target.value.replace(/\D/g, ''));
+                  setCelular(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Celular"
-                className="input-warm text-xs tabular-nums"
+                placeholder="Celular o nombre cliente"
+                className="input-warm text-xs"
               />
               <select
                 value={estado}
@@ -290,7 +290,10 @@ export default function HistorialPedidosPage() {
                           <span className="font-display font-extrabold text-sm text-[#1C1613] tabular-nums">
                             {o.codigo}
                           </span>
-                          <p className="font-bold text-[#1C1613]">{o.clienteNombre}</p>
+                          <p className="font-bold text-[#1C1613]">
+                            {o.clienteNombre}
+                            {o.clienteCelular ? ` · ${o.clienteCelular}` : ''}
+                          </p>
                           <p className="text-[11px] text-[#6E6057]">
                             {o.origen} · {MODALIDAD_LABEL[o.modalidad]} ·{' '}
                             {formatDateTimeLima(o.creadoEn)}
@@ -373,7 +376,15 @@ export default function HistorialPedidosPage() {
                             {o.codigo}
                           </td>
                           <td className="p-3.5">
-                            <p className="font-bold text-[#1C1613]">{o.clienteNombre}</p>
+                            <p className="font-bold text-[#1C1613]">
+                              {o.clienteNombre}
+                              {o.clienteCelular && (
+                                <span className="font-semibold text-[#6E6057] tabular-nums">
+                                  {' '}
+                                  · {o.clienteCelular}
+                                </span>
+                              )}
+                            </p>
                             <p className="text-[11px] text-[#6E6057]">
                               {formatDateTimeLima(o.creadoEn)}
                             </p>
@@ -467,15 +478,15 @@ export default function HistorialPedidosPage() {
             >
               <div className="flex-1 w-full">
                 <label className="text-xs font-bold block mb-1 text-[#1C1613]">
-                  Celular del cliente (9 dígitos)
+                  Celular o @usuario del cliente
                 </label>
                 <input
                   required
-                  maxLength={9}
+                  maxLength={40}
                   value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="987654321"
-                  className="input-warm tabular-nums"
+                  onChange={(e) => setClientPhone(e.target.value.replace(/\s+/g, ''))}
+                  placeholder="987654321 o @usuario"
+                  className="input-warm"
                 />
               </div>
               <button

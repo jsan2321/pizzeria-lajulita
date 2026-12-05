@@ -51,7 +51,7 @@ enum EstadoPagoDb {
 
 model CustomerProfile {
   id               String   @id @default(uuid()) @db.Uuid
-  celular          String   @unique @db.VarChar(15)
+  celular          String   @unique @db.VarChar(45)
   nombre           String   @db.VarChar(120)
   ultimaDireccion  String?  @map("ultima_direccion") @db.VarChar(255)
   ultimaReferencia String?  @map("ultima_referencia") @db.VarChar(255)
@@ -71,7 +71,7 @@ model Order {
   modalidad              ModalidadAtencionDb
   estado                 EstadoPedidoDb      @default(PENDIENTE)
   clienteNombreSnapshot  String              @map("cliente_nombre_snapshot") @db.VarChar(120)
-  clienteCelularSnapshot String?             @map("cliente_celular_snapshot") @db.VarChar(15)
+  clienteCelularSnapshot String?             @map("cliente_celular_snapshot") @db.VarChar(45)
   direccionSnapshot      String?             @map("direccion_snapshot") @db.VarChar(255)
   referenciaSnapshot     String?             @map("referencia_snapshot") @db.VarChar(255)
   mesa                   String?             @db.VarChar(30)

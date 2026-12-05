@@ -41,6 +41,19 @@ export function normalizeSearchText(text: string): string {
     .trim();
 }
 
+export function isValidWhatsappContact(raw: string): boolean {
+  const clean = raw.replace(/\s+/g, '').trim();
+  if (/^9\d{8}$/.test(clean)) return true;
+  const sinArroba = clean.replace(/^@+/, '');
+  return /[a-zA-Z]/.test(sinArroba) && /^@?[a-zA-Z0-9._]{3,35}$/.test(clean);
+}
+
+export function normalizeWhatsappContact(raw: string): string {
+  const clean = raw.replace(/\s+/g, '').trim();
+  if (/^9\d{8}$/.test(clean)) return clean;
+  return `@${clean.replace(/^@+/, '').toLowerCase()}`;
+}
+
 export const DAY_NAMES = [
   'Domingo',
   'Lunes',

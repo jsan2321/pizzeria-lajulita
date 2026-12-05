@@ -400,17 +400,7 @@ export default function CajaBandejaPage() {
   };
 
   return (
-    <StaffShell
-      title="Bandeja de Caja"
-      headerRight={
-        <Link
-          to="/caja/pedido"
-          className="touch-target px-3.5 rounded-xl btn-julita text-xs inline-flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4" /> Nuevo Pedido POS
-        </Link>
-      }
-    >
+    <StaffShell title="Bandeja de Caja">
       <div className="space-y-4">
         {/* BANNER DE ALERTAS SSE EN TIEMPO REAL */}
         {alerts.length > 0 && (
@@ -452,6 +442,12 @@ export default function CajaBandejaPage() {
             >
               <Sliders className="w-4 h-4 text-[#B84A27]" /> Agotados hoy
             </button>
+            <Link
+              to="/caja/pedido"
+              className="hidden lg:inline-flex touch-target px-3.5 rounded-xl btn-julita text-xs items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Nuevo Pedido
+            </Link>
             <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[var(--julita-border)] overflow-x-auto no-scrollbar max-w-full">
               {(['ALL', 'RECOJO', 'DELIVERY', 'EN_LOCAL'] as const).map((mod) => (
                 <button

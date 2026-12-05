@@ -399,7 +399,19 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         ? { modalidad: filter.modalidad as ModalidadAtencionDb }
         : {}),
       ...(filter.origen ? { origen: filter.origen as OrigenPedidoDb } : {}),
-      ...(filter.celular ? { clienteCelularSnapshot: filter.celular.trim() } : {}),
+      ...(filter.celular
+        ? {
+            OR: [
+              { clienteCelularSnapshot: { contains: filter.celular.trim() } },
+              {
+                clienteNombreSnapshot: {
+                  contains: filter.celular.trim(),
+                  mode: 'insensitive',
+                },
+              },
+            ],
+          }
+        : {}),
       ...(filter.estadoPago
         ? {
             payments: {
@@ -456,19 +468,19 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
           COALESCE(SUM(CASE WHEN p.estado = 'DEVUELTO' THEN p.monto ELSE 0 END), 0)::float8 AS devoluciones_total
         FROM orders o
         LEFT JOIN payments p ON p.order_id = o.id
-        WHERE (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+        WHERE (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
       `,
       this.prisma.$queryRaw<
         Array<{ fecha: string; pedidos: number; total: number }>
       >`
         SELECT
-          to_char(o.creado_en AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS fecha,
+          to_char(o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS fecha,
           COUNT(DISTINCT o.id)::int AS pedidos,
           COALESCE(SUM(CASE WHEN p.estado = 'CONFIRMADO' THEN p.monto ELSE 0 END), 0)::float8 AS total
         FROM orders o
         LEFT JOIN payments p ON p.order_id = o.id
         WHERE o.estado <> 'CANCELADO'
-          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+          AND (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
         GROUP BY 1
         ORDER BY 1 ASC
       `,
@@ -488,7 +500,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         FROM order_items oi
         INNER JOIN orders o ON o.id = oi.order_id
         WHERE o.estado <> 'CANCELADO'
-          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+          AND (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
         GROUP BY oi.product_id, oi.nombre_snapshot
         ORDER BY "cantidadTotal" DESC, "ingresosTotal" DESC
         LIMIT 5
@@ -509,7 +521,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
       this.prisma.$queryRaw<Array<{ estado: string; cantidad: number }>>`
         SELECT o.estado::text AS estado, COUNT(*)::int AS cantidad
         FROM orders o
-        WHERE (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+        WHERE (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
         GROUP BY o.estado
       `,
       this.prisma.$queryRaw<
@@ -522,7 +534,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         FROM orders o
         LEFT JOIN payments p ON p.order_id = o.id
         WHERE o.estado <> 'CANCELADO'
-          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+          AND (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
         GROUP BY o.modalidad
       `,
       this.prisma.$queryRaw<
@@ -536,7 +548,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
         INNER JOIN orders o ON o.id = p.order_id
         WHERE o.estado <> 'CANCELADO'
           AND p.estado = 'CONFIRMADO'
-          AND (o.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
+          AND (o.creado_en AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date BETWEEN ${desde}::date AND ${hasta}::date
         GROUP BY p.metodo
       `,
     ]);

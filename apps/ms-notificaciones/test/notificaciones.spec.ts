@@ -83,8 +83,8 @@ describe('ms-notificaciones (Fase 4)', () => {
     expect(stream.emitted[0].targetRole).toBe(RolUsuario.CAJERO);
   });
 
-  it('construye enlace wa.me con prefijo 51 y mensaje contextual según estado', () => {
-    const res = PlantillaWhatsAppResolver.construirUrl({
+  it('construye enlace wa.me con prefijo 51 para celular y sin prefijo para @usuario', () => {
+    const resPhone = PlantillaWhatsAppResolver.construirUrl({
       codigo: 'JUL-1001',
       estado: EstadoPedido.LISTO,
       modalidad: ModalidadAtencion.RECOJO,
@@ -93,8 +93,19 @@ describe('ms-notificaciones (Fase 4)', () => {
       total: 44,
     });
 
-    expect(res.url.startsWith('https://wa.me/51950167906?text=')).toBe(true);
-    expect(res.mensaje).toContain('JUL-1001');
-    expect(res.mensaje).toContain('LISTO');
+    expect(resPhone.url.startsWith('https://wa.me/51950167906?text=')).toBe(true);
+    expect(resPhone.mensaje).toContain('JUL-1001');
+    expect(resPhone.mensaje).toContain('LISTO');
+
+    const resUser = PlantillaWhatsAppResolver.construirUrl({
+      codigo: 'JUL-1002',
+      estado: EstadoPedido.CONFIRMADO,
+      modalidad: ModalidadAtencion.DELIVERY,
+      clienteNombre: 'Ana',
+      celular: '@ana_pizza',
+      total: 34,
+    });
+
+    expect(resUser.url.startsWith('https://wa.me/ana_pizza?text=')).toBe(true);
   });
 });

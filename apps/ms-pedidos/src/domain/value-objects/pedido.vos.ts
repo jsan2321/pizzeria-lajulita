@@ -34,23 +34,32 @@ export class Dinero {
 }
 
 /**
- * Celular peruano de 9 dígitos iniciado en 9 (RN-04).
+ * Contacto de cliente por celular peruano (9 dígitos iniciado en 9)
+ * o nombre de usuario de WhatsApp (@usuario) (RN-04).
  */
 export class CelularPeruano {
-  private static readonly REGEX = /^9\d{8}$/;
+  private static readonly PHONE_REGEX = /^9\d{8}$/;
+  private static readonly USERNAME_REGEX = /^@?[a-zA-Z0-9._]{3,35}$/;
 
   private constructor(public readonly valor: string) {}
 
   static crear(raw: string): CelularPeruano {
     const limpio = raw.replace(/\s+/g, '').trim();
-    if (!CelularPeruano.REGEX.test(limpio)) {
-      throw new DomainException(
-        'BAD_REQUEST',
-        'El número celular debe tener exactamente 9 dígitos y empezar con 9.',
-        'INVALID_PERUVIAN_PHONE',
-      );
+    if (CelularPeruano.PHONE_REGEX.test(limpio)) {
+      return new CelularPeruano(limpio);
     }
-    return new CelularPeruano(limpio);
+
+    const sinArroba = limpio.replace(/^@+/, '');
+    const tieneLetra = /[a-zA-Z]/.test(sinArroba);
+    if (tieneLetra && CelularPeruano.USERNAME_REGEX.test(limpio)) {
+      return new CelularPeruano(`@${sinArroba.toLowerCase()}`);
+    }
+
+    throw new DomainException(
+      'BAD_REQUEST',
+      'Ingresa un celular peruano de 9 dígitos (iniciado en 9) o un usuario de WhatsApp válido (ej. @usuario).',
+      'INVALID_PERUVIAN_PHONE',
+    );
   }
 }
 

@@ -14,7 +14,7 @@ import { PublicLayout } from '../../components/PublicLayout';
 import { useBusiness } from '../../context/BusinessContext';
 import { computeItemUnitPrice, useCart } from '../../context/CartContext';
 import { MetodoPago, ModalidadAtencion, MomentoPago } from '../../types/domain';
-import { formatMoney } from '../../utils/format';
+import { formatMoney, isValidWhatsappContact } from '../../utils/format';
 
 const SAVED_CONTACT_KEY = 'julita_saved_contact_v1';
 const LAST_ORDER_KEY = 'julita_last_order_v1';
@@ -38,8 +38,8 @@ export default function CheckoutPage() {
   const [referencia, setReferencia] = useState('');
   const [recordar, setRecordar] = useState(false);
 
-  const [momentoPago, setMomentoPago] = useState<MomentoPago>('AL_RECOGER');
-  const [metodoPago, setMetodoPago] = useState<MetodoPago>('YAPE');
+  const [momentoPago] = useState<MomentoPago>('ANTICIPADO');
+  const [metodoPago] = useState<MetodoPago>('YAPE');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -60,26 +60,13 @@ export default function CheckoutPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (modalidad === 'DELIVERY') {
-      setMomentoPago('ANTICIPADO');
-      setMetodoPago('YAPE');
-    }
-  }, [modalidad]);
-
-  useEffect(() => {
-    if (momentoPago === 'ANTICIPADO') {
-      setMetodoPago('YAPE');
-    }
-  }, [momentoPago]);
-
   const validateFields = () => {
     const errs: Record<string, string> = {};
     if (nombre.trim().length < 2) {
       errs.nombre = 'Ingresa tu nombre completo.';
     }
-    if (!/^9\d{8}$/.test(celular.trim())) {
-      errs.celular = 'Ingresa 9 dígitos iniciando con 9 (ej. 987654321).';
+    if (!isValidWhatsappContact(celular)) {
+      errs.celular = 'Ingresa un celular (9 dígitos) o tu usuario de WhatsApp (ej. @usuario).';
     }
     if (modalidad === 'DELIVERY') {
       if (direccion.trim().length < 5) {
@@ -276,22 +263,20 @@ export default function CheckoutPage() {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-[#1C1613] block mb-1">
-                    Celular (9 dígitos) *
+                    Celular o usuario WhatsApp *
                   </label>
                   <input
                     required
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={9}
+                    maxLength={40}
                     value={celular}
                     onChange={(e) => {
-                      setCelular(e.target.value.replace(/\D/g, ''));
+                      setCelular(e.target.value.replace(/\s+/g, ''));
                       if (fieldErrors.celular) {
                         setFieldErrors((prev) => ({ ...prev, celular: '' }));
                       }
                     }}
-                    placeholder="987654321"
-                    className={`input-warm tabular-nums ${fieldErrors.celular ? 'border-[#B91C1C]' : ''}`}
+                    placeholder="987654321 o @usuario"
+                    className={`input-warm ${fieldErrors.celular ? 'border-[#B91C1C]' : ''}`}
                   />
                   {fieldErrors.celular && (
                     <p className="text-[11px] text-[#B91C1C] font-semibold mt-1">
@@ -370,71 +355,18 @@ export default function CheckoutPage() {
             </div>
 
             {/* 3. PAGO */}
-            <div className="surface-card p-5 space-y-4">
+            <div className="surface-card p-5 space-y-3">
               <h2 className="font-display font-extrabold text-base text-[#1C1613]">
-                3. Forma y momento de pago
+                3. Pago anticipado vía Yape
               </h2>
-
-              {modalidad === 'DELIVERY' ? (
-                <div className="rounded-2xl bg-[#F5E8F8] border border-[#742384]/25 p-4 text-xs text-[#742384] font-semibold">
-                  Para pedidos por Delivery el pago de tus productos es únicamente{' '}
-                  <strong>Yape anticipado</strong> antes de iniciar la preparación en cocina.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setMomentoPago('AL_RECOGER')}
-                      className={`touch-target px-3 py-2.5 rounded-xl border text-xs font-bold transition ${
-                        momentoPago === 'AL_RECOGER'
-                          ? 'border-[#C81E1E] bg-[#FEF2F2] text-[#C81E1E]'
-                          : 'border-[var(--julita-border)] bg-[#FAF7F2]'
-                      }`}
-                    >
-                      Pagar al recoger
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMomentoPago('ANTICIPADO')}
-                      className={`touch-target px-3 py-2.5 rounded-xl border text-xs font-bold transition ${
-                        momentoPago === 'ANTICIPADO'
-                          ? 'border-[#742384] bg-[#F5E8F8] text-[#742384]'
-                          : 'border-[var(--julita-border)] bg-[#FAF7F2]'
-                      }`}
-                    >
-                      Yape anticipado
-                    </button>
-                  </div>
-
-                  {momentoPago === 'AL_RECOGER' && (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setMetodoPago('YAPE')}
-                        className={`touch-target px-3 py-2.5 rounded-xl border text-xs font-bold transition ${
-                          metodoPago === 'YAPE'
-                            ? 'border-[#742384] bg-[#F5E8F8] text-[#742384]'
-                            : 'border-[var(--julita-border)] bg-white'
-                        }`}
-                      >
-                        Yape en local
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMetodoPago('EFECTIVO')}
-                        className={`touch-target px-3 py-2.5 rounded-xl border text-xs font-bold transition ${
-                          metodoPago === 'EFECTIVO'
-                            ? 'border-[#15803D] bg-[#DCFCE7] text-[#15803D]'
-                            : 'border-[var(--julita-border)] bg-white'
-                        }`}
-                      >
-                        Efectivo en local
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="rounded-2xl bg-[#F5E8F8] border border-[#742384]/25 p-4 text-xs text-[#742384] font-semibold space-y-1.5">
+                <p>
+                  Para proteger cada preparación en nuestro horno a la leña, todo pedido web (<strong>{modalidad === 'DELIVERY' ? 'Delivery' : 'Recojo en local'}</strong>) se confirma con <strong>Yape anticipado</strong>.
+                </p>
+                <p className="opacity-90">
+                  En el siguiente paso verás nuestro QR y número oficial para enviar tu constancia en un toque.
+                </p>
+              </div>
             </div>
           </div>
 

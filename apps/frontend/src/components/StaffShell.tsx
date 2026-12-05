@@ -154,14 +154,16 @@ export function StaffShell({
       <header className="sticky top-0 z-40 bg-[#1C1613] text-white border-b border-white/10 shadow-sm">
         <div className="px-3 sm:px-6 min-h-14 sm:min-h-16 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Abrir menú de módulos"
-              className="lg:hidden touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 inline-flex items-center justify-center shrink-0 border border-white/10"
-            >
-              <Menu className="w-5 h-5 text-[#F5B700]" />
-            </button>
+            {hasOverflowTabs && (
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Más módulos"
+                className="lg:hidden touch-target w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 inline-flex items-center justify-center shrink-0 border border-white/10"
+              >
+                <Menu className="w-5 h-5 text-[#F5B700]" />
+              </button>
+            )}
 
             <Link to="/" className="hidden sm:inline-flex logo-badge h-10 w-14 shrink-0">
               <img src="/assets/logo-julita.jpg" alt="La Julita" className="max-h-full" />
@@ -314,8 +316,13 @@ export function StaffShell({
               </div>
 
               {(['Operación', 'Administración'] as const).map((groupName) => {
-                const groupItems = navItems.filter((i) => i.group === groupName);
-                if (groupItems.length === 0) return null;
+                // Evita duplicar botones que ya están visibles en la barra inferior móvil
+                const drawerItems = navItems.filter(
+                  (i) =>
+                    i.group === groupName &&
+                    !bottomQuickTabs.some((b) => b.to === i.to),
+                );
+                if (drawerItems.length === 0) return null;
                 return (
                   <div key={groupName} className="space-y-1">
                     <p
@@ -323,9 +330,9 @@ export function StaffShell({
                         dark ? 'text-stone-400' : 'text-[#6E6057]'
                       }`}
                     >
-                      {groupName}
+                      {groupName} (Más opciones)
                     </p>
-                    {groupItems.map((it) => {
+                    {drawerItems.map((it) => {
                       const Icon = it.icon;
                       const active = isRouteActive(it.to);
                       const cls = dark

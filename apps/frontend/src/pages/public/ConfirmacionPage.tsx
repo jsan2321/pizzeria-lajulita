@@ -284,6 +284,26 @@ export default function ConfirmacionPage() {
               </div>
             </div>
 
+            {order?.modalidad === 'RECOJO' && (
+              <div className="rounded-xl bg-[#FAF7F2] border border-[var(--julita-border)] p-3 text-xs text-[#231B17] flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-start gap-2">
+                  <Store className="w-4 h-4 text-[#C81E1E] shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Recojo en local:</strong> Una vez validado tu Yape, podrás recogerlo en{' '}
+                    <strong>{settings?.direccion || 'Calle Artemio Molina 110'}</strong> cuando figure Listo.
+                  </span>
+                </div>
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#C81E1E] font-bold inline-flex items-center gap-1 hover:underline"
+                >
+                  <MapPin className="w-3.5 h-3.5" /> Ver mapa
+                </a>
+              </div>
+            )}
+
             {order?.modalidad === 'DELIVERY' && (
               <div className="rounded-xl bg-[#FEF3C7]/70 border border-[#D97706]/30 p-3 text-xs text-[#92400E] flex items-start gap-2">
                 <Bike className="w-4 h-4 shrink-0 mt-0.5" />

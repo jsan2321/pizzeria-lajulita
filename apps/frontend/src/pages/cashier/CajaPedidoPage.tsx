@@ -27,7 +27,11 @@ import {
   OrigenPedido,
   Product,
 } from '../../types/domain';
-import { formatMoney, normalizeSearchText } from '../../utils/format';
+import {
+  formatMoney,
+  isValidWhatsappContact,
+  normalizeSearchText,
+} from '../../utils/format';
 
 const QUICK_TABLES = ['Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5', 'Mesa 6', 'Mesa 7', 'Mesa 8'];
 
@@ -106,23 +110,49 @@ export default function CajaPedidoPage() {
     });
   }, [id]);
 
+  // Sincroniza canal -> modalidad válida (RN-03) -> momento/método válidos (RN-22 / RN-23)
+  const handleChannelChange = (nextOrigin: OrigenPedido) => {
+    setOrigen(nextOrigin);
+    if (nextOrigin === 'LOCAL') {
+      if (modalidad === 'DELIVERY') setModalidad('EN_LOCAL');
+    } else if (modalidad === 'EN_LOCAL') {
+      setModalidad('RECOJO');
+    }
+  };
+
   useEffect(() => {
     if (isEdit) return;
     if (modalidad === 'EN_LOCAL') {
-      setOrigen('LOCAL');
-      setMomentoPago('AL_FINALIZAR_CONSUMO');
+      if (origen !== 'LOCAL') setOrigen('LOCAL');
+      if (momentoPago === 'AL_RECOGER') {
+        setMomentoPago('AL_FINALIZAR_CONSUMO');
+      }
     } else if (modalidad === 'DELIVERY') {
       if (origen === 'LOCAL') setOrigen('WHATSAPP');
       setMomentoPago('ANTICIPADO');
       setMetodoPago('YAPE');
-    } else if (momentoPago === 'AL_FINALIZAR_CONSUMO') {
-      setMomentoPago('AL_RECOGER');
+    } else {
+      // RECOJO: remoto (WHATSAPP/TELEFONO) siempre es YAPE + ANTICIPADO; presencial (LOCAL) permite YAPE/EFECTIVO ANTICIPADO
+      setMomentoPago('ANTICIPADO');
+      if (origen !== 'LOCAL' && metodoPago !== 'YAPE') {
+        setMetodoPago('YAPE');
+      }
     }
-  }, [modalidad, origen, momentoPago, isEdit]);
+  }, [modalidad, origen, momentoPago, metodoPago, isEdit]);
+
+  // RN-23: Al finalizar consumo nace pendiente; pago anticipado exige confirmación antes de cocina
+  useEffect(() => {
+    if (isEdit) return;
+    if (momentoPago !== 'ANTICIPADO') {
+      setPagoConfirmadoInmediato(false);
+    } else if (!pagoConfirmadoInmediato) {
+      setConfirmarInmediato(false);
+    }
+  }, [momentoPago, pagoConfirmadoInmediato, isEdit]);
 
   const lookupCustomer = async (phoneValue?: string) => {
     const clean = (phoneValue ?? clienteCelular).trim();
-    if (!/^9\d{8}$/.test(clean)) return;
+    if (!isValidWhatsappContact(clean)) return;
     try {
       const res = await customersApi.getHistory(clean);
       if (res.cliente && !res.cliente.anonimizado) {
@@ -252,13 +282,13 @@ export default function CajaPedidoPage() {
 
   return (
     <StaffShell
-      title={isEdit ? `Editar Pedido ${editOrderCode}` : 'Nuevo Pedido POS (Multicanal)'}
+      title={isEdit ? `Editar Pedido ${editOrderCode}` : 'Registrar Pedido (Caja)'}
       headerRight={
         <Link
           to="/caja"
-          className="touch-target px-3 rounded-xl bg-white border border-[var(--julita-border)] text-xs font-bold inline-flex items-center gap-1"
+          className="hidden lg:inline-flex touch-target px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold items-center gap-1 transition"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Bandeja
+          <ArrowLeft className="w-3.5 h-3.5 text-[#F5B700]" /> Bandeja
         </Link>
       }
     >
@@ -379,13 +409,12 @@ export default function CajaPedidoPage() {
                 </label>
                 <select
                   value={origen}
-                  onChange={(e) => setOrigen(e.target.value as OrigenPedido)}
+                  onChange={(e) => handleChannelChange(e.target.value as OrigenPedido)}
                   className="input-warm text-xs"
                 >
                   <option value="WHATSAPP">WhatsApp</option>
                   <option value="TELEFONO">Teléfono</option>
                   <option value="LOCAL">Salón / Caja</option>
-                  <option value="WEB">Web</option>
                 </select>
               </div>
               <div>
@@ -397,9 +426,17 @@ export default function CajaPedidoPage() {
                   onChange={(e) => setModalidad(e.target.value as ModalidadAtencion)}
                   className="input-warm text-xs"
                 >
-                  <option value="RECOJO">Recojo en local</option>
-                  <option value="DELIVERY">Delivery</option>
-                  <option value="EN_LOCAL">Consumo en salón</option>
+                  {origen === 'LOCAL' ? (
+                    <>
+                      <option value="EN_LOCAL">Consumo en salón</option>
+                      <option value="RECOJO">Recojo en local (para llevar)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="RECOJO">Recojo en local</option>
+                      <option value="DELIVERY">Delivery</option>
+                    </>
+                  )}
                 </select>
               </div>
             </div>
@@ -409,15 +446,14 @@ export default function CajaPedidoPage() {
             <div className="flex gap-2">
               <input
                 value={clienteCelular}
-                maxLength={9}
-                inputMode="numeric"
+                maxLength={40}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '');
+                  const val = e.target.value.replace(/\s+/g, '');
                   setClienteCelular(val);
-                  if (val.length === 9) void lookupCustomer(val);
+                  if (isValidWhatsappContact(val)) void lookupCustomer(val);
                 }}
-                placeholder="Celular (9 dígitos)"
-                className="input-warm text-xs tabular-nums flex-1"
+                placeholder="Celular (9 dígitos) o @usuario"
+                className="input-warm text-xs flex-1"
               />
               <button
                 type="button"
@@ -555,42 +591,90 @@ export default function CajaPedidoPage() {
           {!isEdit && (
             <div className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={metodoPago}
-                  onChange={(e) => setMetodoPago(e.target.value as MetodoPago)}
-                  disabled={modalidad === 'DELIVERY'}
-                  className="input-warm text-xs"
-                >
-                  <option value="EFECTIVO">Efectivo</option>
-                  <option value="YAPE">Yape</option>
-                </select>
-                <select
-                  value={momentoPago}
-                  onChange={(e) => setMomentoPago(e.target.value as MomentoPago)}
-                  disabled={modalidad === 'DELIVERY' || modalidad === 'EN_LOCAL'}
-                  className="input-warm text-xs"
-                >
-                  <option value="AL_RECOGER">Al recoger</option>
-                  <option value="ANTICIPADO">Anticipado</option>
-                  <option value="AL_FINALIZAR_CONSUMO">Al finalizar consumo</option>
-                </select>
+                <div>
+                  <label className="text-[11px] font-bold text-[#6E6057] block mb-1">
+                    Método de pago
+                  </label>
+                  <select
+                    value={metodoPago}
+                    onChange={(e) => setMetodoPago(e.target.value as MetodoPago)}
+                    disabled={
+                      modalidad === 'DELIVERY' ||
+                      (modalidad === 'RECOJO' && origen !== 'LOCAL')
+                    }
+                    className="input-warm text-xs"
+                  >
+                    {(modalidad === 'DELIVERY' ||
+                      (modalidad === 'RECOJO' && origen !== 'LOCAL')) ? (
+                      <option value="YAPE">Yape</option>
+                    ) : (
+                      <>
+                        <option value="EFECTIVO">Efectivo</option>
+                        <option value="YAPE">Yape</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[#6E6057] block mb-1">
+                    Momento de pago
+                  </label>
+                  <select
+                    value={momentoPago}
+                    onChange={(e) => setMomentoPago(e.target.value as MomentoPago)}
+                    disabled={modalidad === 'DELIVERY' || modalidad === 'RECOJO'}
+                    className="input-warm text-xs"
+                  >
+                    {(modalidad === 'DELIVERY' || modalidad === 'RECOJO') && (
+                      <option value="ANTICIPADO">Anticipado</option>
+                    )}
+                    {modalidad === 'EN_LOCAL' && (
+                      <>
+                        <option value="AL_FINALIZAR_CONSUMO">Al finalizar consumo</option>
+                        <option value="ANTICIPADO">Anticipado (paga ahora)</option>
+                      </>
+                    )}
+                  </select>
+                </div>
               </div>
-              <label className="flex items-center gap-2 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pagoConfirmadoInmediato}
-                  onChange={(e) => setPagoConfirmadoInmediato(e.target.checked)}
-                />
-                Pago recibido / confirmado al registrar
-              </label>
-              <label className="flex items-center gap-2 font-semibold cursor-pointer">
+
+              {momentoPago === 'ANTICIPADO' && (
+                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pagoConfirmadoInmediato}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setPagoConfirmadoInmediato(checked);
+                      if (checked) setConfirmarInmediato(true);
+                    }}
+                  />
+                  Pago ya recibido y verificado ahora
+                </label>
+              )}
+
+              <label
+                className={`flex items-center gap-2 font-semibold ${
+                  momentoPago === 'ANTICIPADO' && !pagoConfirmadoInmediato
+                    ? 'opacity-50 cursor-not-allowed'
+                    : 'cursor-pointer'
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={confirmarInmediato}
+                  disabled={momentoPago === 'ANTICIPADO' && !pagoConfirmadoInmediato}
                   onChange={(e) => setConfirmarInmediato(e.target.checked)}
                 />
                 Pasar directo a Cocina al guardar
               </label>
+
+              {momentoPago === 'ANTICIPADO' && !pagoConfirmadoInmediato && (
+                <p className="text-[11px] text-[#B45309] bg-[#FEF3C7]/70 px-3 py-2 rounded-xl">
+                  Pago anticipado pendiente: el pedido quedará en <strong>Por Confirmar</strong> hasta que valides el Yape.
+                </p>
+              )}
             </div>
           )}
 
@@ -618,7 +702,7 @@ export default function CajaPedidoPage() {
               ? 'Guardando...'
               : isEdit
                 ? 'Actualizar Pedido'
-                : 'Registrar Pedido POS'}
+                : 'Confirmar y Guardar'}
           </button>
         </form>
       </div>

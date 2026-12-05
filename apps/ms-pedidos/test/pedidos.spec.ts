@@ -414,6 +414,7 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         ModalidadAtencion.RECOJO,
         MetodoPago.EFECTIVO,
         MomentoPago.ANTICIPADO,
+        OrigenPedido.WEB,
       ),
     ).toThrow(DomainException);
 
@@ -422,6 +423,25 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         ModalidadAtencion.RECOJO,
         MetodoPago.EFECTIVO,
         MomentoPago.AL_RECOGER,
+        OrigenPedido.TELEFONO,
+      ),
+    ).toThrow(DomainException);
+
+    expect(() =>
+      ValidadorPagoResolver.validar(
+        ModalidadAtencion.RECOJO,
+        MetodoPago.YAPE,
+        MomentoPago.ANTICIPADO,
+        OrigenPedido.WHATSAPP,
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      ValidadorPagoResolver.validar(
+        ModalidadAtencion.RECOJO,
+        MetodoPago.EFECTIVO,
+        MomentoPago.ANTICIPADO,
+        OrigenPedido.LOCAL,
       ),
     ).not.toThrow();
 
@@ -430,6 +450,7 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         ModalidadAtencion.EN_LOCAL,
         MetodoPago.EFECTIVO,
         MomentoPago.AL_FINALIZAR_CONSUMO,
+        OrigenPedido.LOCAL,
       ),
     ).not.toThrow();
   });
@@ -465,8 +486,9 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         modalidad: ModalidadAtencion.RECOJO,
         clienteNombre: 'Mario Díaz',
         clienteCelular: '944556677',
-        metodoPago: MetodoPago.EFECTIVO,
-        momentoPago: MomentoPago.AL_RECOGER,
+        metodoPago: MetodoPago.YAPE,
+        momentoPago: MomentoPago.ANTICIPADO,
+        pagoConfirmadoInmediato: true,
         confirmarInmediato: true,
         items: [{ presentationId: 'pres-fam', cantidad: 1 }],
       },
@@ -517,7 +539,7 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
     });
   });
 
-  it('T09: permite entregar con pago PENDIENTE solo en EN_LOCAL + AL_FINALIZAR_CONSUMO y bloquea en RECOJO', async () => {
+  it('T09: permite entregar con pago PENDIENTE en EN_LOCAL + AL_FINALIZAR_CONSUMO y rechaza cobro diferido remoto en RECOJO', async () => {
     const salonOrder = await commands.crearPedidoCaja(
       {
         origen: OrigenPedido.LOCAL,
@@ -542,28 +564,24 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
     const inbox = await queries.bandejaCaja();
     expect(inbox.porCobrarEnSalon.some((p) => p.id === salonOrder.id)).toBe(true);
 
-    // En RECOJO + AL_RECOGER no puede entregarse sin confirmar cobro
-    const recojoOrder = await commands.crearPedidoCaja(
-      {
-        origen: OrigenPedido.TELEFONO,
-        modalidad: ModalidadAtencion.RECOJO,
-        clienteNombre: 'Sofía Paz',
-        clienteCelular: '933221100',
-        metodoPago: MetodoPago.EFECTIVO,
-        momentoPago: MomentoPago.AL_RECOGER,
-        confirmarInmediato: true,
-        items: [{ presentationId: 'pres-fam', cantidad: 1 }],
-      },
-      CAJERO_ACTOR,
-    );
-    await commands.iniciarPreparacion(recojoOrder.id, COCINA_ACTOR);
-    await commands.marcarListo(recojoOrder.id, COCINA_ACTOR);
-
+    // RECOJO por canal remoto exige YAPE + ANTICIPADO (no admite EFECTIVO AL_RECOGER)
     await expect(
-      commands.entregarPedido(recojoOrder.id, CAJERO_ACTOR),
+      commands.crearPedidoCaja(
+        {
+          origen: OrigenPedido.TELEFONO,
+          modalidad: ModalidadAtencion.RECOJO,
+          clienteNombre: 'Sofía Paz',
+          clienteCelular: '933221100',
+          metodoPago: MetodoPago.EFECTIVO,
+          momentoPago: MomentoPago.AL_RECOGER,
+          confirmarInmediato: false,
+          items: [{ presentationId: 'pres-fam', cantidad: 1 }],
+        },
+        CAJERO_ACTOR,
+      ),
     ).rejects.toMatchObject({
-      kind: 'CONFLICT',
-      code: 'PAYMENT_REQUIRED_BEFORE_DELIVERY',
+      kind: 'BAD_REQUEST',
+      code: 'INVALID_PAYMENT_COMBINATION',
     });
   });
 
@@ -616,7 +634,7 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         clienteNombre: 'Pedro León',
         clienteCelular: '911223344',
         metodoPago: MetodoPago.YAPE,
-        momentoPago: MomentoPago.AL_RECOGER,
+        momentoPago: MomentoPago.ANTICIPADO,
         items: [{ presentationId: 'pres-fam', cantidad: 1 }],
       }),
     ).rejects.toMatchObject({
@@ -647,17 +665,19 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
     const order = await commands.crearPedidoWeb({
       modalidad: ModalidadAtencion.RECOJO,
       clienteNombre: 'Rosa Chávez',
-      clienteCelular: '922334455',
-      metodoPago: MetodoPago.EFECTIVO,
-      momentoPago: MomentoPago.AL_RECOGER,
+      clienteCelular: '@rosa_chavez',
+      metodoPago: MetodoPago.YAPE,
+      momentoPago: MomentoPago.ANTICIPADO,
       items: [{ presentationId: 'pres-fam', cantidad: 1 }],
     });
 
+    await pagoCommands.confirmarPago(order.id, 'OP-9911', CAJERO_ACTOR);
     const confirmado = await commands.confirmarPedido(order.id, CAJERO_ACTOR);
     expect(confirmado.estado).toBe(EstadoPedido.CONFIRMADO);
+    expect(confirmado.clienteCelular).toBe('@rosa_chavez');
   });
 
-  it('RN-25, RN-10, RN-32 y RN-46: anulación de pago, edición con alerta a cocina, tracking sin dirección y horario cerrado', async () => {
+  it('RN-25, RN-10, RN-32 y RN-46: anulación de pago, edición con alerta a cocina, tracking por @usuario sin dirección y horario cerrado', async () => {
     // RN-46: rechazo fuera de horario en web
     catalogo.abiertoAhora = false;
     await expect(
@@ -665,39 +685,43 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
         modalidad: ModalidadAtencion.RECOJO,
         clienteNombre: 'Cliente Nocturno',
         clienteCelular: '988112233',
-        metodoPago: MetodoPago.EFECTIVO,
-        momentoPago: MomentoPago.AL_RECOGER,
+        metodoPago: MetodoPago.YAPE,
+        momentoPago: MomentoPago.ANTICIPADO,
         items: [{ presentationId: 'pres-fam', cantidad: 1 }],
       }),
     ).rejects.toMatchObject({ kind: 'CONFLICT', code: 'BUSINESS_CLOSED' });
 
     catalogo.abiertoAhora = true;
-    const order = await commands.crearPedidoWeb({
-      modalidad: ModalidadAtencion.RECOJO,
-      clienteNombre: 'Jorge Quispe',
-      clienteCelular: '988112233',
-      metodoPago: MetodoPago.YAPE,
-      momentoPago: MomentoPago.AL_RECOGER,
-      items: [{ presentationId: 'pres-fam', cantidad: 1 }],
-    });
-
-    // RN-25 / RN-50: anular pago PENDIENTE y cambiar a EFECTIVO AL_RECOGER
-    const trasCambio = await pagoCommands.anularPagoPendiente(
-      order.id,
+    const salonOrder = await commands.crearPedidoCaja(
       {
-        motivo: 'Cliente pagará en efectivo en mostrador',
+        origen: OrigenPedido.LOCAL,
+        modalidad: ModalidadAtencion.EN_LOCAL,
+        clienteNombre: 'Jorge Quispe',
+        mesa: 'Mesa 2',
+        metodoPago: MetodoPago.YAPE,
+        momentoPago: MomentoPago.AL_FINALIZAR_CONSUMO,
+        items: [{ presentationId: 'pres-fam', cantidad: 1 }],
+      },
+      CAJERO_ACTOR,
+    );
+
+    // RN-25 / RN-50: anular pago PENDIENTE en salón y cambiar a EFECTIVO AL_FINALIZAR_CONSUMO
+    const trasCambio = await pagoCommands.anularPagoPendiente(
+      salonOrder.id,
+      {
+        motivo: 'Cliente pagará en efectivo al terminar',
         nuevoMetodo: MetodoPago.EFECTIVO,
-        nuevoMomento: MomentoPago.AL_RECOGER,
+        nuevoMomento: MomentoPago.AL_FINALIZAR_CONSUMO,
       },
       CAJERO_ACTOR,
     );
     expect(trasCambio.pagoActivo?.metodo).toBe(MetodoPago.EFECTIVO);
 
-    await commands.confirmarPedido(order.id, CAJERO_ACTOR);
+    await commands.confirmarPedido(salonOrder.id, CAJERO_ACTOR);
 
     // RN-10: editar en CONFIRMADO alerta a cocina y emite order.modified
     const editado = await commands.editarPedido(
-      order.id,
+      salonOrder.id,
       {
         items: [{ presentationId: 'pres-fam', cantidad: 2 }],
         notaModificacion: 'Agregó una pizza adicional',
@@ -708,9 +732,20 @@ describe('ms-pedidos Core Transaccional (Fase 3)', () => {
     expect(editado.modificadoParaCocina).toBe(true);
     expect(publisher.events.some((e) => e.type === 'order.modified')).toBe(true);
 
-    // RN-32: seguimiento exige coincidencia exacta y oculta dirección
-    const tracking = await queries.seguimientoPublico(order.codigo, '988112233');
-    expect(tracking.codigo).toBe(order.codigo);
+    // RN-32: seguimiento acepta usuario de WhatsApp exacto (@jorge_quispe) y oculta dirección
+    const webOrder = await commands.crearPedidoWeb({
+      modalidad: ModalidadAtencion.DELIVERY,
+      clienteNombre: 'Jorge Quispe',
+      clienteCelular: 'jorge_quispe',
+      direccion: 'Av. Principal 100',
+      referencia: 'Casa crema',
+      metodoPago: MetodoPago.YAPE,
+      momentoPago: MomentoPago.ANTICIPADO,
+      items: [{ presentationId: 'pres-fam', cantidad: 1 }],
+    });
+
+    const tracking = await queries.seguimientoPublico(webOrder.codigo, '@jorge_quispe');
+    expect(tracking.codigo).toBe(webOrder.codigo);
     expect((tracking as unknown as Record<string, unknown>).direccion).toBeUndefined();
   });
 });

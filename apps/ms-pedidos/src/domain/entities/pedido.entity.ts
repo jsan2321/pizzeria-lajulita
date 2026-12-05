@@ -442,6 +442,7 @@ export class Pedido implements PedidoParaEstado {
         this.modalidad,
         params.nuevoMetodo,
         params.nuevoMomento,
+        this.origen,
       );
       nuevoPago = new Pago({
         metodo: params.nuevoMetodo,
@@ -546,7 +547,7 @@ export class Pedido implements PedidoParaEstado {
     if (!datos.celular) {
       throw new DomainException(
         'BAD_REQUEST',
-        'El celular peruano (9 dígitos) es obligatorio para RECOJO y DELIVERY.',
+        'El celular peruano (9 dígitos) o usuario de WhatsApp (@usuario) es obligatorio para RECOJO y DELIVERY.',
         'CLIENT_PHONE_REQUIRED',
       );
     }

@@ -81,9 +81,20 @@ export class PlantillaWhatsAppResolver {
   } {
     const estrategia = PlantillaWhatsAppResolver.ESTRATEGIAS[datos.estado];
     const mensaje = estrategia.construirMensaje(datos);
-    const limpio = datos.celular.replace(/\D/g, '');
-    const telefono = limpio.startsWith('51') ? limpio : `51${limpio}`;
-    const url = `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
-    return { url, mensaje, telefono };
+    const raw = datos.celular.trim();
+    const digitsOnly = raw.replace(/\D/g, '');
+
+    // Si es número telefónico (9 dígitos o con prefijo 51), usa wa.me/51...; si es @usuario, usa wa.me/<usuario>
+    let destino: string;
+    if (/^9\d{8}$/.test(digitsOnly)) {
+      destino = `51${digitsOnly}`;
+    } else if (/^51\d{9}$/.test(digitsOnly) && !/[a-zA-Z]/.test(raw)) {
+      destino = digitsOnly;
+    } else {
+      destino = raw.replace(/^@+/, '');
+    }
+
+    const url = `https://wa.me/${encodeURIComponent(destino)}?text=${encodeURIComponent(mensaje)}`;
+    return { url, mensaje, telefono: destino };
   }
 }

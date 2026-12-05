@@ -20,6 +20,7 @@ import {
   ESTADO_PEDIDO_LABEL,
   formatMoney,
   formatTimeLima,
+  isValidWhatsappContact,
   MODALIDAD_LABEL,
 } from '../../utils/format';
 
@@ -86,7 +87,7 @@ export default function SeguimientoPage() {
 
   // Auto-consulta si vienen ?codigo= y ?celular= en URL
   useEffect(() => {
-    if (initialCode && /^9\d{8}$/.test(initialPhone)) {
+    if (initialCode && isValidWhatsappContact(initialPhone)) {
       void fetchTrack(initialCode, initialPhone);
     }
   }, [initialCode, initialPhone, fetchTrack]);
@@ -143,7 +144,7 @@ export default function SeguimientoPage() {
             Seguimiento de Pedido
           </h1>
           <p className="text-sm text-[#6E6057] mt-1">
-            Ingresa el código de tu pedido (ej. JUL-1001) y tu celular de 9 dígitos.
+            Ingresa el código de tu pedido (ej. JUL-1001) y tu celular o usuario de WhatsApp.
           </p>
         </div>
 
@@ -162,16 +163,16 @@ export default function SeguimientoPage() {
             />
           </div>
           <div className="sm:col-span-4">
-            <label className="text-xs font-bold block mb-1 text-[#1C1613]">Celular *</label>
+            <label className="text-xs font-bold block mb-1 text-[#1C1613]">
+              Celular o @usuario *
+            </label>
             <input
               required
-              type="tel"
-              inputMode="numeric"
-              maxLength={9}
+              maxLength={40}
               value={celular}
-              onChange={(e) => setCelular(e.target.value.replace(/\D/g, ''))}
-              placeholder="987654321"
-              className="input-warm tabular-nums"
+              onChange={(e) => setCelular(e.target.value.replace(/\s+/g, ''))}
+              placeholder="987654321 o @usuario"
+              className="input-warm"
             />
           </div>
           <div className="sm:col-span-3 flex items-end">
