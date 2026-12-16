@@ -4,6 +4,45 @@ Plataforma web para la gestión integral de pedidos de **Pizzería La Julita** (
 
 ---
 
+## Capturas y Flujos del Sistema
+
+### 1. Experiencia Cliente Web (`/`, `/catalogo`, `/seguimiento`)
+Portada artesanal, carta digital con búsqueda y filtros, modal de personalización de pizzas/adicionales y seguimiento de pedidos en tiempo real.
+
+![Flujo Cliente Web](docs/media/flujo-cliente-web.gif)
+
+### 2. Operación Interna: Caja, POS, Cocina KDS e Historial (`/caja`, `/caja/pedido`, `/cocina`, `/historial`)
+Bandeja de Caja con validación de pagos Yape, punto de venta multicanal (WhatsApp, Teléfono, Salón), cola digital FIFO para cocina (KDS) e historial con auditoría.
+
+![Operación Caja y Cocina KDS](docs/media/operacion-caja-cocina.gif)
+
+### 3. Panel Administrativo (`/admin`, `/admin/catalogo`, `/admin/personal`, `/admin/negocio`)
+Dashboard comercial con KPIs y rankings, gestión de carta/adicionales, administración de personal/roles y configuración de horarios, Yape y apertura en tiempo real.
+
+![Panel de Administración](docs/media/panel-administracion.gif)
+
+<details>
+<summary>Ver las 12 capturas individuales en alta resolución (PNG)</summary>
+
+| Módulo | Vista | Captura |
+|---|---|---|
+| Cliente Web | Inicio y Especialidades (`/`) | ![Inicio](docs/media/screenshots/01-inicio.png) |
+| Cliente Web | Carta Digital (`/catalogo`) | ![Catálogo](docs/media/screenshots/02-catalogo.png) |
+| Cliente Web | Personalización de Pizza y Adicionales | ![Personalizar Pizza](docs/media/screenshots/03-personalizar-pizza.png) |
+| Cliente Web | Seguimiento en Vivo (`/seguimiento`) | ![Seguimiento](docs/media/screenshots/04-seguimiento-vivo.png) |
+| Operación | Bandeja de Caja (`/caja`) | ![Bandeja de Caja](docs/media/screenshots/05-caja-bandeja.png) |
+| Operación | Registrar Pedido POS (`/caja/pedido`) | ![POS Caja](docs/media/screenshots/06-caja-pos.png) |
+| Operación | Cola de Cocina KDS (`/cocina`) | ![Cocina KDS](docs/media/screenshots/07-cocina-kds.png) |
+| Operación | Historial y Auditoría (`/historial`) | ![Historial](docs/media/screenshots/08-historial-auditoria.png) |
+| Admin | Dashboard Comercial (`/admin`) | ![Dashboard](docs/media/screenshots/09-admin-dashboard.png) |
+| Admin | Carta y Catálogo (`/admin/catalogo`) | ![Admin Catálogo](docs/media/screenshots/10-admin-catalogo.png) |
+| Admin | Personal y Roles (`/admin/personal`) | ![Admin Personal](docs/media/screenshots/11-admin-personal.png) |
+| Admin | Negocio, Yape y Horarios (`/admin/negocio`) | ![Admin Negocio](docs/media/screenshots/12-admin-negocio.png) |
+
+</details>
+
+---
+
 ## Arquitectura del Sistema
 
 El monorepo (`npm workspaces`) está organizado en:
